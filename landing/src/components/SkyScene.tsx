@@ -3,7 +3,10 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Environment, Lightformer, Sky } from '@react-three/drei';
+import { Environment, Lightformer, PerformanceMonitor, Sky } from '@react-three/drei';
+import { Turbofan, type TurbofanState } from './TurbofanModel';
+
+const DPR_MAX = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.35) : 1;
 
 /* The hero shot. Golden hour above a sea of cloud: a jet climbs out of the
    cloud tops, rushes the camera and bursts. The title then sits over the same
@@ -465,13 +468,18 @@ const PUFFS: Puff[] = (() => {
       });
     }
   };
-  for (let i = 0; i < 26; i++) cluster((r() - 0.5) * 90, -6.5 + r() * 1.2, -6 - r() * 85, 7 + r() * 6, 2.6 + r() * 1.6, 4 + r() * 3, 16, 7.5);
-  for (let i = 0; i < 14; i++) cluster((r() - 0.5) * 220, -6 + r(), -110 - r() * 70, 18, 3.5, 8, 14, 16);
-  for (let i = 0; i < 90; i++) out.push({ p: new THREE.Vector3((r() - 0.5) * 120, -10 + r() * 1.5, 14 - r() * 110), size: 18 + r() * 10, rot: r() * 6.28, shade: 0.4 + r() * 0.2 });
+  for (let i = 0; i < 44; i++) cluster((r() - 0.5) * 240, -6.5 + r() * 1.2, -6 - r() * 85, 7 + r() * 6, 2.6 + r() * 1.6, 4 + r() * 3, 8, 8.5);
+  for (let i = 0; i < 12; i++) cluster((r() - 0.5) * 240, -6 + r(), -110 - r() * 70, 18, 3.5, 8, 14, 16);
+  for (let i = 0; i < 48; i++) out.push({ p: new THREE.Vector3((r() - 0.5) * 240, -10 + r() * 1.5, 14 - r() * 110), size: 18 + r() * 10, rot: r() * 6.28, shade: 0.4 + r() * 0.2 });
   return out;
 })();
 
+// how fast the cloud deck streams past (world units per second), selling the aircraft's speed
+const DRIFT = 1.6;
+
 const cloudVert = /* glsl */ `
+  #define DRIFT 1.6
+
   attribute vec3 aOffset;
   attribute vec3 aData; // size, rotation, shade
   uniform float uTime;
@@ -482,7 +490,7 @@ const cloudVert = /* glsl */ `
     vUv = uv;
     vShade = aData.z;
     vec3 o = aOffset;
-    o.x += uTime * 0.35; // slow drift
+    o.x = mod(o.x + uTime * DRIFT + 120.0, 240.0) - 120.0; // the deck streams past and wraps, so it never runs out
     vec4 mv = modelViewMatrix * vec4(o, 1.0);
     float c = cos(aData.y), s = sin(aData.y);
     vec2 q = mat2(c, -s, s, c) * position.xy;
@@ -498,6 +506,7 @@ const cloudFrag = /* glsl */ `
   uniform vec3 uFogColor;
   uniform float uFogNear;
   uniform float uFogFar;
+  uniform float uFade;
   varying vec2 vUv;
   varying float vShade;
   varying float vDepth;
@@ -510,7 +519,7 @@ const cloudFrag = /* glsl */ `
     col = mix(col, uFogColor, f);
     // puffs right at the lens dissolve instead of filling the frame
     a *= smoothstep(0.6, 5.0, vDepth);
-    gl_FragColor = vec4(col, a * 0.95);
+    gl_FragColor = vec4(col, a * 0.95 * uFade);
   }
 `;
 
@@ -539,6 +548,7 @@ function CloudField() {
         uFogColor: { value: new THREE.Color('#f6c9a2') },
         uFogNear: { value: 30 },
         uFogFar: { value: 190 },
+        uFade: { value: 1 },
       },
     });
     return { geo: g, mat: m };
@@ -547,19 +557,23 @@ function CloudField() {
   const order = useMemo(() => PUFFS.map((_, i) => i), []);
   const dist = useMemo(() => new Float32Array(n), [n]);
 
+  const tick = useRef(0);
   useFrame(({ camera, scene }) => {
     mat.uniforms.uTime.value = SCENE.now;
+    mat.uniforms.uFade.value = 1 - STUDIO.v;
     const fog = scene.fog as THREE.Fog | null;
     if (fog) {
       mat.uniforms.uFogColor.value.copy(fog.color);
       mat.uniforms.uFogNear.value = fog.near;
       mat.uniforms.uFogFar.value = fog.far;
     }
-    // far to near, so the soft edges blend correctly
-    const drift = SCENE.now * 0.35;
+    // far to near, so the soft edges blend correctly (re-sorted every other frame)
+    if ((tick.current++ & 1) === 1) return;
+    const drift = SCENE.now * DRIFT;
     for (let i = 0; i < n; i++) {
       const p = PUFFS[i].p;
-      const dx = p.x + drift - camera.position.x, dy = p.y - camera.position.y, dz = p.z - camera.position.z;
+      const wx = ((((p.x + drift + 120) % 240) + 240) % 240) - 120;
+      const dx = wx - camera.position.x, dy = p.y - camera.position.y, dz = p.z - camera.position.z;
       dist[i] = dx * dx + dy * dy + dz * dz;
     }
     order.sort((a, b) => dist[b] - dist[a]);
@@ -580,8 +594,13 @@ function CloudField() {
 
 function CloudSea() {
   const glow = useGlowTexture();
+  const sky = useRef<THREE.Group>(null);
+  // once the studio has fully come in, stop drawing the sky behind it
+  useFrame(() => {
+    if (sky.current) sky.current.visible = STUDIO.v < 0.999;
+  });
   return (
-    <>
+    <group ref={sky}>
       {!OFF.has('sky') && <Sky distance={4500} sunPosition={[0, 0.045, -1]} turbidity={9} rayleigh={2.6} mieCoefficient={0.008} mieDirectionalG={0.88} />}
       {!OFF.has('glow') && (
         <sprite position={SUN} scale={[64, 64, 1]}>
@@ -589,22 +608,313 @@ function CloudSea() {
         </sprite>
       )}
       {!OFF.has('clouds') && <CloudField />}
+    </group>
+  );
+}
+
+/* ── The airliner: built nose +X, near side -Z, then turned to fly right to left ── */
+
+const PLANE_AT = new THREE.Vector3(0, 7, -34);
+const PLANE_SCALE = 0.42;
+const PLANE_MATRIX = new THREE.Matrix4().compose(PLANE_AT, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI, 0)), new THREE.Vector3(PLANE_SCALE, PLANE_SCALE, PLANE_SCALE));
+const L = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyMatrix4(PLANE_MATRIX); // plane-local to world
+
+const ENGINE_LOCAL = new THREE.Vector3(2, -3.1, -7); // the near engine, under the wing
+const ENGINE_WORLD = L(ENGINE_LOCAL.x, ENGINE_LOCAL.y, ENGINE_LOCAL.z);
+
+/** 0 = open sky, 1 = the studio the engine is shown in. Read by the clouds, sky and sun. */
+export const STUDIO = { v: 0 };
+
+const FUSELAGE: [number, number][] = [
+  [0, 21], [0.55, 20.85], [1.15, 20.35], [1.65, 19.4], [2.0, 18.0], [2.2, 15.8], [2.2, -9],
+  [2.08, -11.8], [1.7, -14.6], [1.12, -17.2], [0.5, -19.2], [0, -19.8],
+];
+
+function latheFull(pts: [number, number][], seg = 72, phiStart = 0, phiLength = Math.PI * 2) {
+  const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg, phiStart, phiLength);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A lofted lifting surface with a real airfoil section: span along +Z, chord back along -X, lift along +Y. */
+function loftGeo(root: number, tip: number, span: number, sweep: number, tRoot: number, tTip: number, dihedral: number, n = 16) {
+  const section = (z: number, le: number, c: number, t: number, yOff: number) => {
+    const top: THREE.Vector3[] = [];
+    const bot: THREE.Vector3[] = [];
+    for (let i = 0; i < n; i++) {
+      const u = (1 - Math.cos((i / (n - 1)) * Math.PI)) / 2; // cosine spacing, dense at the edges
+      const th = 5 * t * c * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4);
+      top.push(new THREE.Vector3(le - u * c, yOff + th, z));
+      bot.push(new THREE.Vector3(le - u * c, yOff - th, z));
+    }
+    return [...top, ...bot.slice(1, -1).reverse()];
+  };
+  const a = section(0, 0, root, tRoot, 0);
+  const b = section(span, -sweep, tip, tTip, dihedral);
+  const m = a.length;
+  const pos: number[] = [];
+  [...a, ...b].forEach((v) => pos.push(v.x, v.y, v.z));
+  const tipC = b.reduce((s, v) => s.add(v), new THREE.Vector3()).multiplyScalar(1 / m);
+  pos.push(tipC.x, tipC.y, tipC.z);
+  const idx: number[] = [];
+  for (let i = 0; i < m; i++) {
+    const j = (i + 1) % m;
+    idx.push(i, m + i, m + j, i, m + j, j);
+    idx.push(m + i, 2 * m, m + j); // tip cap
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+function useAirlinerMats() {
+  return useMemo(() => {
+    const mk = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ transparent: true, ...o });
+    return {
+      body: mk({ color: '#f6f7f9', metalness: 0.2, roughness: 0.26, side: THREE.DoubleSide }),
+      belly: mk({ color: '#c9d0d9', metalness: 0.3, roughness: 0.38 }),
+      blue: mk({ color: '#0b5fc8', metalness: 0.3, roughness: 0.3, side: THREE.DoubleSide }),
+      glass: mk({ color: '#0f1620', metalness: 0.8, roughness: 0.08 }),
+      wing: mk({ color: '#e3e7ec', metalness: 0.35, roughness: 0.3, side: THREE.DoubleSide }),
+      dark: mk({ color: '#2a2e34', metalness: 0.7, roughness: 0.4 }),
+    };
+  }, []);
+}
+type AirMats = ReturnType<typeof useAirlinerMats>;
+
+function Windows({ side, mat }: { side: 1 | -1; mat: THREE.Material }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const n = 34;
+  useLayoutEffect(() => {
+    const o = new THREE.Object3D();
+    for (let i = 0; i < n; i++) {
+      o.position.set(-11 + i * 0.78, 0.6, side * 2.19);
+      o.updateMatrix();
+      ref.current!.setMatrixAt(i, o.matrix);
+    }
+    ref.current!.instanceMatrix.needsUpdate = true;
+  }, [side]);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, n]} material={mat}>
+      <capsuleGeometry args={[0.1, 0.14, 4, 8]} />
+    </instancedMesh>
+  );
+}
+
+function Airliner({ near, far, flyIn }: { near: TurbofanState; far: TurbofanState; flyIn: { x: number; bob: number } }) {
+  const mats = useAirlinerMats();
+  const root = useRef<THREE.Group>(null);
+  const farEngine = useRef<THREE.Group>(null);
+  const fus = useMemo(() => latheFull(FUSELAGE), []);
+  // two-tone: a grey belly panel along the underside of the cabin
+  const belly = useMemo(() => latheFull(FUSELAGE.slice(4, 8), 72, Math.PI / 2 - 0.85, 1.7), []);
+  // the windscreen: a dark band wrapped round the top of the nose
+  const screen = useMemo(() => latheFull([[1.93, 18.25], [1.74, 19.1]], 48, (3 * Math.PI) / 2 - 0.95, 1.9), []);
+  const wing = useMemo(() => loftGeo(8.2, 2.0, 16, 9.5, 0.13, 0.1, 0.95), []);
+  const stab = useMemo(() => loftGeo(3.6, 1.4, 6, 3.2, 0.09, 0.08, 0.35), []);
+  const fin = useMemo(() => loftGeo(6.6, 2.4, 6.2, 4.6, 0.1, 0.09, 0).rotateX(-Math.PI / 2), []);
+  const winglet = useMemo(() => loftGeo(1.6, 0.6, 1.7, 1.1, 0.08, 0.08, 0).rotateX(-Math.PI / 2), []);
+
+  useFrame(({ clock }) => {
+    const g = root.current;
+    if (!g) return;
+    g.position.set(PLANE_AT.x + flyIn.x, PLANE_AT.y + Math.sin(clock.elapsedTime * 0.9) * 0.25 * flyIn.bob, PLANE_AT.z);
+    g.rotation.z = Math.sin(clock.elapsedTime * 0.6) * 0.012 * flyIn.bob;
+    // the aircraft dissolves around its engine as the studio comes in
+    const o = 1 - STUDIO.v;
+    Object.values(mats).forEach((m) => {
+      m.opacity = o;
+      m.depthWrite = o > 0.98;
+    });
+    if (farEngine.current) farEngine.current.visible = STUDIO.v < 0.3;
+  });
+
+  const side = (s: 1 | -1, m: AirMats) => (
+    <group scale={[1, 1, s]}>
+      <mesh geometry={wing} material={m.wing} position={[3.4, -1.55, 1.8]} />
+      <mesh geometry={winglet} material={m.blue} position={[3.4 - 9.5 + 0.2, -1.55 + 0.95, 17.75]} rotation={[0.18, 0, 0]} />
+      <mesh geometry={stab} material={m.wing} position={[-14.8, 0.55, 0.9]} />
+      <mesh material={m.body} position={[1.2, -1.55, 7]}>
+        <boxGeometry args={[3.8, 0.5, 0.24]} />
+      </mesh>
+    </group>
+  );
+
+  return (
+    <group ref={root} position={PLANE_AT} rotation={[0, Math.PI, 0]} scale={PLANE_SCALE}>
+      <group rotation={[0, 0, -Math.PI / 2]}>
+        <mesh geometry={fus} material={mats.body} />
+        <mesh geometry={belly} material={mats.belly} scale={1.004} />
+        <mesh geometry={screen} material={mats.glass} scale={1.01} />
+      </group>
+      {/* wing to body fairing */}
+      <mesh material={mats.body} position={[-0.6, -1.55, 0]} scale={[6.2, 0.95, 2.35]}>
+        <sphereGeometry args={[1, 40, 20]} />
+      </mesh>
+      {[1, -1].map((s) => (
+        <mesh key={s} material={mats.blue} position={[2.5, -0.15, s * 2.205]}>
+          <boxGeometry args={[25, 0.1, 0.02]} />
+        </mesh>
+      ))}
+      <Windows side={1} mat={mats.glass} />
+      <Windows side={-1} mat={mats.glass} />
+      {side(1, mats)}
+      {side(-1, mats)}
+      <mesh geometry={fin} material={mats.blue} position={[-10.9, 1.5, 0]} />
+
+      {/* far engine: hidden early in the dissolve, it is off to the side */}
+      <group ref={farEngine} position={[ENGINE_LOCAL.x, ENGINE_LOCAL.y, -ENGINE_LOCAL.z]}>
+        <Turbofan state={far} lite />
+      </group>
+      {/* near engine: the one the camera keeps */}
+      <group position={ENGINE_LOCAL}>
+        <Turbofan state={near} />
+      </group>
+    </group>
+  );
+}
+
+/* ── The studio the engine is shown in: a soft cream sweep and a contact shadow ── */
+
+function Studio() {
+  const sphere = useRef<THREE.Mesh>(null);
+  const shadow = useRef<THREE.Mesh>(null);
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false, // the exact page cream, not darkened by the scene exposure
+        uniforms: { uOpacity: { value: 0 }, uTop: { value: new THREE.Color('#f8f3ec') }, uBottom: { value: new THREE.Color('#e7dccb') } },
+        vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+        fragmentShader: `uniform float uOpacity; uniform vec3 uTop; uniform vec3 uBottom; varying vec3 vDir;
+          void main(){ float h = smoothstep(-0.45, 0.35, vDir.y); gl_FragColor = vec4(mix(uBottom, uTop, h), uOpacity);
+          #include <colorspace_fragment>
+          }`,
+      }),
+    [],
+  );
+  const shadowTex = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d')!;
+    const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(60,40,25,0.55)');
+    grd.addColorStop(1, 'rgba(60,40,25,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }, []);
+  useFrame(() => {
+    mat.uniforms.uOpacity.value = STUDIO.v;
+    if (sphere.current) sphere.current.visible = STUDIO.v > 0.001;
+    if (shadow.current) {
+      shadow.current.visible = STUDIO.v > 0.001;
+      (shadow.current.material as THREE.MeshBasicMaterial).opacity = STUDIO.v * 0.6;
+    }
+  });
+  return (
+    <>
+      <mesh ref={sphere} position={ENGINE_WORLD} material={mat}>
+        <sphereGeometry args={[60, 48, 24]} />
+      </mesh>
+      <mesh ref={shadow} position={[ENGINE_WORLD.x, ENGINE_WORLD.y - 1.15, ENGINE_WORLD.z]} rotation={[-Math.PI / 2, 0, 0]} scale={[4.2, 1.6, 1]}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial map={shadowTex} transparent depthWrite={false} />
+      </mesh>
+      {/* studio key and rim lights, only felt once the sky is gone */}
+      <StudioLights />
     </>
   );
 }
 
-/* ── Director: one clock for the intro, the camera, the scroll dive and the burst ── */
+function StudioLights() {
+  const a = useRef<THREE.DirectionalLight>(null);
+  const b = useRef<THREE.DirectionalLight>(null);
+  useFrame(() => {
+    if (a.current) a.current.intensity = 1.6 * STUDIO.v;
+    if (b.current) b.current.intensity = 1.4 * STUDIO.v;
+  });
+  return (
+    <>
+      <directionalLight ref={a} position={[ENGINE_WORLD.x - 6, ENGINE_WORLD.y + 8, ENGINE_WORLD.z + 6]} color="#ffffff" />
+      <directionalLight ref={b} position={[ENGINE_WORLD.x + 6, ENGINE_WORLD.y + 2, ENGINE_WORLD.z - 6]} color="#9fc6ff" />
+    </>
+  );
+}
+
+/* ── Director: one clock for the intro, one continuous camera path for the scroll ── */
 
 const FOG_WARM = new THREE.Color('#f6c9a2');
-const FOG_WHITE = new THREE.Color('#ffffff');
+const FOG_CREAM = new THREE.Color('#f7efe4');
+const DECK_Y = -7.5;
 
-function Director({ onBoom, scroll, skipIntro }: { onBoom: () => void; scroll: { p: number }; skipIntro: boolean }) {
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+// Camera keys: [scroll progress, camera position, look target, how far to hold the subject right of centre]
+type Key = [number, THREE.Vector3, THREE.Vector3, number];
+function buildKeys(): Key[] {
+  const E = ENGINE_LOCAL;
+  const at = (x: number, y: number, z: number) => L(E.x + x, E.y + y, E.z + z); // engine-relative, plane axes
+  return [
+    [0, new THREE.Vector3(0, 4.6, 15), new THREE.Vector3(0, 2.6, -24), 0],
+    [0.14, L(34, 9, -42), L(-1, 0, 0), 0], // the whole aircraft, three-quarter front
+    [0.26, at(15, -2.4, -13), at(0, -4.2, 0), 3.2], // closing on the near engine from below the wing
+    [0.36, at(7.5, -1.2, -7), at(0, -2.4, 0), 1.8], // the engine fills the frame
+    [0.44, at(6, 0.6, -5), at(0.8, 0, 0), 1.5], // the sky has gone: 01 the fan
+    [0.52, at(4.5, 0.9, -4.2), at(1.4, 0, 0), 1.3],
+    [0.6, at(1.5, 2.4, -6.5), at(0, 0.2, 0), 1.5], // 02 the casings lift
+    [0.7, at(0, 1.4, -11.5), at(0, 0.1, 0), 1.1], // 03 every module, pulled apart
+    [0.78, at(-0.5, 1.2, -10), at(-0.2, 0.1, 0), 1.0],
+    [0.86, at(-0.2, 0.9, -3.4), at(-0.1, 0, 0), 0.5], // 04 the hot core
+    [0.94, at(5.5, 1.3, -5.6), at(0, 0, 0), 1.5], // 05 the whole engine again
+    [1, at(5.2, 1.2, -5.3), at(0, 0, 0), 1.5],
+  ];
+}
+
+function buildPath() {
+  const keys = buildKeys();
+  const up = new THREE.Vector3(0, 1, 0);
+  const looks = keys.map(([, pos, look, hold]) => {
+    if (!hold) return look;
+    const view = look.clone().sub(pos).normalize();
+    const right = new THREE.Vector3().crossVectors(view, up).normalize();
+    return look.clone().addScaledVector(right, -hold * PLANE_SCALE * 2);
+  });
+  return {
+    knots: keys.map((k) => k[0]),
+    pos: new THREE.CatmullRomCurve3(keys.map((k) => k[1]), false, 'centripetal'),
+    look: new THREE.CatmullRomCurve3(looks, false, 'centripetal'),
+  };
+}
+
+/** Scroll progress to a curve parameter, so each key lands at its own scroll position. */
+function curveT(p: number, knots: number[]) {
+  const seg = 1 / (knots.length - 1);
+  for (let i = 1; i < knots.length; i++) {
+    if (p <= knots[i]) return (i - 1 + (p - knots[i - 1]) / (knots[i] - knots[i - 1])) * seg;
+  }
+  return 1;
+}
+
+function Director({ onBoom, scroll, skipIntro, outro }: { onBoom: () => void; scroll: { p: number }; skipIntro: boolean; outro: boolean }) {
   const clock = useMemo<Clock>(() => ({ t: skipIntro ? FLIGHT + 2 : 0, boomed: skipIntro }), [skipIntro]);
   const [burst, setBurst] = useState<{ at: THREE.Vector3; born: number } | null>(null);
   const shake = useRef(0);
   const t0 = useRef<number | null>(null);
+  const eased = useRef(0);
+  const path = useMemo(buildPath, []);
+  const pos = useMemo(() => new THREE.Vector3(), []);
   const look = useMemo(() => new THREE.Vector3(), []);
-  const dive = useRef(0);
+  const near = useMemo<TurbofanState>(() => ({ open: 0, explode: 0, labels: false, heat: 0 }), []);
+  const far = useMemo<TurbofanState>(() => ({ open: 0, explode: 0, labels: false, heat: 0 }), []);
+  const flyIn = useMemo(() => ({ x: 70, bob: 1 }), []);
 
   // Runs before every other frame callback (negative priority keeps automatic rendering)
   useFrame(({ camera, clock: c, scene, pointer }, dt) => {
@@ -614,27 +924,51 @@ function Director({ onBoom, scroll, skipIntro }: { onBoom: () => void; scroll: {
     shake.current *= Math.exp(-(dt / SCENE.slow) * 5);
     const s = shake.current;
 
-    // intro: a slow glide forward over the cloud tops
-    const k = skipIntro ? 1 : Math.min(SCENE.now / (FLIGHT + 0.4), 1);
-    const ease = 1 - Math.pow(1 - k, 3);
-    // scroll: dive down through the deck (damped, so it carries momentum)
-    dive.current += (scroll.p - dive.current) * (1 - Math.exp(-dt * 6));
-    const d = dive.current;
-    const dd = d * d * (3 - 2 * d);
-
-    const x = pointer.x * 0.6 * (1 - d);
-    const y = 6.2 - ease * 1.6 - dd * 14;
-    const z = 19 - ease * 4 - dd * 7;
-    camera.position.set(x + (Math.random() - 0.5) * s, y + (Math.random() - 0.5) * s, z);
-    look.set(pointer.x * 1.2 * (1 - d), 2.6 - dd * 16 + pointer.y * 0.6 * (1 - d), -24 + dd * 8);
-    camera.lookAt(look);
-
+    // damped, so the camera carries momentum between scroll ticks
+    eased.current += (scroll.p - eased.current) * (1 - Math.exp(-dt * 9));
+    const p = eased.current;
     const fog = scene.fog as THREE.Fog | null;
-    if (fog) {
-      fog.near = 30 - dd * 28;
-      fog.far = 190 - dd * 172;
-      fog.color.copy(FOG_WARM).lerp(FOG_WHITE, Math.min(1, dd * 1.4));
+
+    if (outro) {
+      // the closing section: p 1 is inside the cloud deck, p 0 is clear sky above it
+      STUDIO.v = 0;
+      const dd = p * p * (3 - 2 * p);
+      pos.set(0, 4.6 - dd * 14, 15 - dd * 7);
+      look.set(0, 2.6 - dd * 16, -24 + dd * 8);
+      if (fog) {
+        const inDeck = 1 - smooth(1.5, 5.5, Math.abs(pos.y - DECK_Y));
+        fog.near = THREE.MathUtils.lerp(30, 0.5, inDeck);
+        fog.far = THREE.MathUtils.lerp(190, 12, inDeck);
+        fog.color.copy(FOG_WARM).lerp(FOG_CREAM, inDeck);
+      }
+    } else {
+      const k = skipIntro ? 1 : Math.min(SCENE.now / (FLIGHT + 0.4), 1);
+      const ease = 1 - Math.pow(1 - k, 3);
+      const t = curveT(p, path.knots);
+      path.pos.getPoint(t, pos);
+      path.look.getPoint(t, look);
+      if (p < 0.002) pos.lerpVectors(new THREE.Vector3(0, 6.2, 19), pos, ease);
+
+      flyIn.x = 70 * (1 - smooth(0, 0.15, p));
+      flyIn.bob = 1 - smooth(0.2, 0.27, p);
+      STUDIO.v = smooth(0.36, 0.44, p);
+      near.open = smooth(0.56, 0.63, p) * (1 - smooth(0.88, 0.93, p));
+      near.explode = smooth(0.64, 0.71, p) * (1 - smooth(0.8, 0.86, p));
+      near.labels = p > 0.69 && p < 0.81;
+      near.heat = smooth(0.82, 0.86, p) * (1 - smooth(0.9, 0.94, p));
+      if (fog) {
+        fog.near = THREE.MathUtils.lerp(30, 300, STUDIO.v);
+        fog.far = THREE.MathUtils.lerp(190, 900, STUDIO.v);
+        fog.color.copy(FOG_WARM);
+      }
     }
+
+    // a little pointer parallax while the view is wide, a touch in the studio
+    const free = outro ? 1 : Math.max(1 - smooth(0.2, 0.3, p), 0.25 * STUDIO.v);
+    pos.x += pointer.x * 0.6 * free;
+    look.y += pointer.y * 0.4 * free;
+    camera.position.set(pos.x + (Math.random() - 0.5) * s, pos.y + (Math.random() - 0.5) * s, pos.z);
+    camera.lookAt(look);
   }, -1);
 
   return (
@@ -650,6 +984,10 @@ function Director({ onBoom, scroll, skipIntro }: { onBoom: () => void; scroll: {
         />
       )}
       {burst && <Burst origin={burst.at} born={burst.born} />}
+      {!outro && <Airliner near={near} far={far} flyIn={flyIn} />}
+      {!outro && <Studio />}
+      {/* key light from the camera's side, so the aircraft is not a silhouette against the sun */}
+      {!outro && <directionalLight position={[-30, 40, 40]} intensity={1.8} color="#fff1e2" />}
     </>
   );
 }
@@ -660,21 +998,25 @@ export default function SkyScene({
   scroll,
   skipIntro,
   active,
+  outro = false,
 }: {
   onBoom: () => void;
   onReady: () => void;
   scroll: { p: number };
   skipIntro: boolean;
   active: boolean;
+  outro?: boolean;
 }) {
   const ready = useRef(onReady);
   useLayoutEffect(() => {
     ready.current = onReady;
   });
+  // render resolution: capped, and dropped to 1x if the device cannot hold the frame rate
+  const [dpr, setDpr] = useState(DPR_MAX);
   return (
     <Canvas
       frameloop={active ? 'always' : 'never'}
-      dpr={[1, 1.6]}
+      dpr={dpr}
       camera={{ position: [0, 6.2, 19], fov: 48, near: 0.1, far: 6000 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={(state) => {
@@ -684,6 +1026,7 @@ export default function SkyScene({
       }}
     >
       <fog attach="fog" args={['#f6c9a2', 30, 190]} />
+      <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(DPR_MAX)} flipflops={3} onFallback={() => setDpr(1)} />
       <hemisphereLight args={['#ffd8b0', '#7a6a9a', 0.9]} />
       <directionalLight position={[0, 12, -100]} intensity={2.2} color="#ffb877" />
       <directionalLight position={[8, 20, 30]} intensity={0.8} color="#ffe9d6" />
@@ -692,7 +1035,7 @@ export default function SkyScene({
         <Lightformer form="rect" intensity={1.4} color="#9fb6ff" position={[0, 10, 6]} rotation={[Math.PI / 2, 0, 0]} scale={[20, 20, 1]} />
       </Environment>}
       <CloudSea />
-      <Director onBoom={onBoom} scroll={scroll} skipIntro={skipIntro} />
+      <Director onBoom={onBoom} scroll={scroll} skipIntro={skipIntro} outro={outro} />
     </Canvas>
   );
 }

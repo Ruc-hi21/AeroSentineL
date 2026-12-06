@@ -9,7 +9,17 @@ import gsap from 'gsap';
 /* A procedurally built two spool turbofan, sectioned to show the gas path.
    Built along +Y, then turned so the inlet faces the viewer's right. */
 
-type Shared = { assemble: { p: number }; scroll: { p: number }; reduce: boolean };
+export type Shared = {
+  assemble: { p: number };
+  scroll: { p: number };
+  reduce: boolean;
+  /** Hold a fixed pose (ignore pointer and scroll), for when another scene drives the camera */
+  steady?: boolean;
+  /** Sensor labels may show; flip off to hide them */
+  labels?: { on: boolean };
+  /** Exact root rotation (radians), overriding the default three-quarter pose */
+  pose?: { x: number; y: number };
+};
 
 const CUT_START = 0;
 const CUT_LENGTH = Math.PI * 1.5; // leaves the upper quadrant facing the camera open
@@ -101,7 +111,7 @@ function Stations({ shared }: { shared: Shared }) {
   const dir = useMemo(() => new THREE.Vector2(-0.62, 0.78).normalize(), []);
   const [show, setShow] = useState(false);
   useFrame(() => {
-    const s = shared.assemble.p > 0.92;
+    const s = shared.assemble.p > 0.92 && (shared.labels?.on ?? true);
     if (s !== show) setShow(s);
   });
   return (
@@ -131,7 +141,7 @@ function Stations({ shared }: { shared: Shared }) {
   );
 }
 
-function Engine({ shared }: { shared: Shared }) {
+export function Engine({ shared }: { shared: Shared }) {
   const root = useRef<THREE.Group>(null);
   const glow = useRef<THREE.MeshStandardMaterial>(null);
   const nacelle = useMemo(() => lathe(NACELLE), []);
@@ -144,10 +154,13 @@ function Engine({ shared }: { shared: Shared }) {
     if (!g) return;
     const k = 1 - Math.exp(-dt * 2.6); // damped follow: momentum, not a hard lock
     const s = shared.scroll.p;
-    const ty = -0.62 + state.pointer.x * 0.28 + s * 0.9;
-    const tx = 0.16 - state.pointer.y * 0.1 + s * 0.1;
-    g.rotation.y += (ty - g.rotation.y) * k;
-    g.rotation.x += (tx - g.rotation.x) * k;
+    const ty = shared.pose ? shared.pose.y : shared.steady ? -0.62 : -0.62 + state.pointer.x * 0.28 + s * 0.9;
+    const tx = shared.pose ? shared.pose.x : shared.steady ? 0.16 : 0.16 - state.pointer.y * 0.1 + s * 0.1;
+    if (shared.pose) g.rotation.set(tx, ty, 0);
+    else {
+      g.rotation.y += (ty - g.rotation.y) * k;
+      g.rotation.x += (tx - g.rotation.x) * k;
+    }
     if (glow.current) glow.current.emissiveIntensity = 1.6 + Math.sin(state.clock.elapsedTime * 2.2) * 0.5;
   });
 

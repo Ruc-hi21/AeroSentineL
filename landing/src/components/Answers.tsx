@@ -1,11 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Clock, Gauge, Waveform, Path } from '@phosphor-icons/react';
 import { EASE } from '@/lib/site';
 import { Reveal, SectionHead } from './ui';
-import Tilt from './Tilt';
+
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const QUESTIONS = [
   {
@@ -213,80 +217,113 @@ function WhyPanel() {
 const PANELS: Record<Id, () => React.ReactElement> = { life: LifePanel, risk: RiskPanel, where: WherePanel, why: WhyPanel };
 
 export default function Answers() {
-  const [active, setActive] = useState<Id>('life');
-  const reduce = useReducedMotion();
-  const Panel = PANELS[active];
+  const root = useRef<HTMLElement>(null);
+  const [active, setActive] = useState(0);
+  const st = useRef<ScrollTrigger | null>(null);
+
+  // Desktop: the section pins and the four answers turn past on the faces of a cube.
+  // Phones and reduced motion: the same cards, stacked.
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+        const ring = root.current!.querySelector<HTMLElement>('.cube-ring')!;
+        const tl = gsap.timeline({
+          defaults: { ease: 'none' },
+          scrollTrigger: {
+            trigger: root.current,
+            start: 'top top',
+            end: '+=320%',
+            pin: true,
+            scrub: 0.4,
+            onUpdate: (self) => setActive(Math.min(3, Math.round(self.progress * 3))),
+          },
+        });
+        st.current = tl.scrollTrigger ?? null;
+        // enter tilted, turn three faces with a pause on each, settle flat
+        tl.fromTo(ring, { rotateX: 18, rotateY: 28, z: -260 }, { rotateX: 6, rotateY: 0, z: 0, duration: 0.6 })
+          .to(ring, { rotateY: -90, duration: 1 }, '+=0.35')
+          .to(ring, { rotateY: -180, duration: 1 }, '+=0.35')
+          .to(ring, { rotateY: -270, duration: 1 }, '+=0.35')
+          .to(ring, { rotateX: 0, duration: 0.4 }, '+=0.2');
+        tl.fromTo('.cube-shadow', { scaleX: 0.6, opacity: 0.2 }, { scaleX: 1, opacity: 0.55, duration: 0.6 }, 0);
+        return () => {
+          st.current = null;
+        };
+      });
+    },
+    { scope: root },
+  );
+
+  // Clicking a question scrolls to its face
+  const jump = (i: number) => {
+    const t = st.current;
+    if (!t) return setActive(i);
+    // matches the timeline: faces sit at 0.6, 1.95, 3.3, 4.65 of 5.25
+    const at = [0.6, 1.95, 3.3, 4.65][i] / 5.25;
+    window.scrollTo({ top: t.start + (t.end - t.start) * at, behavior: 'smooth' });
+  };
 
   return (
-    <section id="answers" aria-labelledby="answers-title" className="section border-t border-line">
-      <div className="wrap">
-        <SectionHead id="answers-title" title="Four answers for every unit in your fleet.">
-          Upload once and every engine, cell, gearbox, hydraulic session or power switch gets the same four answers, on
-          one screen, in plain words.
-        </SectionHead>
+    <section ref={root} id="answers" aria-labelledby="answers-title" className="answers3d relative overflow-hidden border-t border-line bg-base">
+      <div className="blueprint pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_65%_55%,black_15%,transparent_65%)]" aria-hidden="true" />
+      <div className="wrap relative grid min-h-[100svh] grid-cols-1 items-center gap-12 py-24 lg:grid-cols-12 lg:gap-8 lg:py-0">
+        <div className="lg:col-span-5">
+          <SectionHead id="answers-title" title="Four answers for every unit in your fleet.">
+            Upload once and every engine, cell, gearbox, hydraulic session or power switch gets the same four answers, on
+            one screen, in plain words.
+          </SectionHead>
 
-        <div className="mt-16 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12">
-          <Reveal className="lg:col-span-5">
-            <div role="tablist" aria-label="The four answers" aria-orientation="vertical" className="flex flex-col gap-2">
-              {QUESTIONS.map((q) => {
-                const on = q.id === active;
-                const Icon = q.icon;
-                return (
+          <ol className="mt-10 hidden flex-col gap-1 lg:flex" aria-label="The four answers">
+            {QUESTIONS.map((q, i) => {
+              const on = i === active;
+              const Icon = q.icon;
+              return (
+                <li key={q.id}>
                   <button
-                    key={q.id}
-                    role="tab"
-                    id={`tab-${q.id}`}
-                    aria-selected={on}
-                    aria-controls="answer-panel"
-                    onClick={() => setActive(q.id)}
-                    className={`group relative rounded-xl border p-4 text-left transition-[border-color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] ${
-                      on ? 'border-line-strong bg-surface' : 'border-transparent hover:bg-surface/60'
-                    }`}
+                    type="button"
+                    onClick={() => jump(i)}
+                    aria-current={on ? 'step' : undefined}
+                    className={`group flex w-full items-center gap-4 rounded-xl px-3 py-3 text-left transition-colors duration-300 ${on ? 'bg-surface' : 'hover:bg-surface/60'}`}
                   >
-                    <span className="flex items-center gap-3">
-                      <Icon size={20} weight={on ? 'fill' : 'regular'} className={on ? 'text-accent' : 'text-faint'} aria-hidden="true" />
-                      <span className={`title-2 ${on ? 'text-ink' : 'text-muted group-hover:text-ink'}`}>{q.q}</span>
-                    </span>
-                    <span
-                      className="grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                      style={{ gridTemplateRows: on ? '1fr' : '0fr', opacity: on ? 1 : 0 }}
-                    >
-                      <span className="overflow-hidden">
-                        <span className="body-6 block pl-8 pt-2 text-muted">{q.a}</span>
-                      </span>
-                    </span>
+                    <span className={`data caption-4 w-6 ${on ? 'text-accent' : 'text-faint'}`}>0{i + 1}</span>
+                    <Icon size={20} weight={on ? 'fill' : 'regular'} className={on ? 'text-accent' : 'text-faint'} aria-hidden="true" />
+                    <span className={`title-2 transition-colors ${on ? 'text-ink' : 'text-muted group-hover:text-ink'}`}>{q.q}</span>
+                    <span className="ml-auto h-px flex-1 max-w-[48px] origin-left bg-accent transition-transform duration-500" style={{ transform: `scaleX(${on ? 1 : 0})` }} aria-hidden="true" />
                   </button>
-                );
-              })}
-            </div>
-          </Reveal>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
 
-          <Reveal className="lg:col-span-7" delay={0.1}>
-            <Tilt max={5}>
-            <div
-              id="answer-panel"
-              role="tabpanel"
-              aria-labelledby={`tab-${active}`}
-              className="relative min-h-[380px] overflow-hidden rounded-2xl border border-line bg-surface p-6 sm:p-8"
-            >
-              <div className="mb-8 flex items-center justify-between border-b border-line pb-4">
-                <span className="title-4 text-ink">Engine 07</span>
-                <span className="caption-5 text-faint">Sample unit, illustrative values</span>
-              </div>
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={active}
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, filter: 'blur(4px)' }}
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                  exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4, filter: 'blur(4px)', transition: { duration: 0.15 } }}
-                  transition={{ duration: 0.35, ease: EASE }}
-                >
+        {/* The cube (desktop) or a stack of cards (phones) */}
+        <div className="cube-stage relative lg:col-span-7">
+          <div className="cube-pivot">
+          <div className="cube-ring">
+            {QUESTIONS.map((q, i) => {
+              const Panel = PANELS[q.id];
+              const Icon = q.icon;
+              return (
+                <article key={q.id} className="cube-face" style={{ ['--i' as string]: i }} aria-label={q.q}>
+                  <header className="mb-6 flex items-start gap-3 border-b border-line pb-4">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent/10">
+                      <Icon size={18} weight="fill" className="text-accent" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="title-2 text-ink">{q.q}</h3>
+                      <p className="body-6 mt-1 text-muted">{q.a}</p>
+                    </div>
+                    <span className="data caption-4 ml-auto text-faint">0{i + 1}/04</span>
+                  </header>
                   <Panel />
-                </motion.div>
-              </AnimatePresence>
-            </div>
-            </Tilt>
-          </Reveal>
+                  <p className="caption-5 mt-6 text-faint">Engine 07 · sample unit, illustrative values</p>
+                </article>
+              );
+            })}
+          </div>
+          </div>
+          <div className="cube-shadow" aria-hidden="true" />
         </div>
       </div>
     </section>

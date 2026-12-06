@@ -103,7 +103,7 @@ export default function Problem() {
               <rect className="flag-zone" x={x(FLAG)} y={PAD_T} width={x(FAIL) - x(FLAG)} height={H - PAD_T - PAD_B} fill="#0b6fe0" opacity={0.1} />
               <line x1={x(FLAG)} x2={x(FLAG)} y1={PAD_T} y2={H - PAD_B} stroke="#0b6fe0" strokeWidth={1.5} className="flag-label" />
               <g className="flag-label">
-                <rect x={x(FLAG) - 158} y={PAD_T + 6} width={150} height={40} rx={6} fill="#ffffff" stroke="#0b6fe0" strokeOpacity={0.6} />
+                <rect x={x(FLAG) - 158} y={PAD_T + 6} width={150} height={40} rx={6} fill="#fdfbf7" stroke="#0b6fe0" strokeOpacity={0.6} />
                 <text x={x(FLAG) - 148} y={PAD_T + 22} fill="#0b6fe0" fontSize={11} fontWeight={600}>AeroSentinel flags it</text>
                 <text x={x(FLAG) - 148} y={PAD_T + 38} fill="#52525b" fontSize={11}>30 cycles before failure</text>
               </g>

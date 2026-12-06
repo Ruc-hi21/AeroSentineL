@@ -31,61 +31,97 @@ const STEPS = [
 ];
 
 export default function HowItWorks() {
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLElement>(null);
 
+  // Desktop: the section pins, a runway rushes underfoot and each step flies out of the distance.
+  // Phones and reduced motion: a plain list.
   useGSAP(
     () => {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const tl = gsap.timeline({ scrollTrigger: { trigger: root.current, start: 'top 72%', once: true } });
-      tl.from('.track-fill', { scaleX: 0, scaleY: 0, duration: 1.4, ease: 'power3.inOut' })
-        .from('.step', { opacity: 0, y: 32, duration: 0.8, stagger: 0.12, ease: 'expo.out' }, 0.1)
-        .from('.branch', { opacity: 0, y: 12, duration: 0.6, ease: 'expo.out' }, 0.9);
+      const mm = gsap.matchMedia();
+      mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+        const steps = gsap.utils.toArray<HTMLElement>('.tunnel-step', root.current);
+        const tl = gsap.timeline({
+          defaults: { ease: 'none' },
+          scrollTrigger: { trigger: root.current, start: 'top top', end: '+=300%', pin: true, scrub: 0.4 },
+        });
+        tl.to('.runway', { backgroundPositionY: '+=1400px', duration: steps.length * 2 }, 0);
+        tl.to('.tunnel-fill', { scaleX: 1, duration: steps.length * 2 }, 0);
+        steps.forEach((el, i) => {
+          const at = i * 2;
+          gsap.set(el, { z: -1600, opacity: 0, rotateX: 14 });
+          tl.to(el, { z: 0, opacity: 1, rotateX: 0, duration: 1, ease: 'power2.out' }, at);
+          tl.to(`.tunnel-dot-${i}`, { scale: 1, backgroundColor: '#0b6fe0', duration: 0.3 }, at + 0.5);
+          if (i < steps.length - 1) tl.to(el, { z: 700, opacity: 0, rotateX: -8, duration: 1, ease: 'power2.in' }, at + 1.5);
+        });
+      });
     },
     { scope: root },
   );
 
   return (
-    <section id="how" aria-labelledby="how-title" className="section border-t border-line">
-      <div className="blueprint absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,black_30%,black_70%,transparent)]" aria-hidden="true" />
-      <div className="wrap relative">
+    <section ref={root} id="how" aria-labelledby="how-title" className="relative overflow-hidden border-t border-line bg-base">
+      <div className="wrap relative flex min-h-[100svh] flex-col justify-center py-24 lg:pb-6 lg:pt-24">
         <SectionHead id="how-title" title="From a sensor file to a decision in three steps.">
           No setup and no mapping of columns. The console works out what it is looking at, and stops if it is not sure.
         </SectionHead>
 
-        <div ref={root} className="relative mt-16">
-          {/* track: horizontal on desktop, vertical on mobile */}
-          <div className="absolute left-[27px] top-0 h-full w-px bg-line lg:left-0 lg:top-[27px] lg:h-px lg:w-full" aria-hidden="true">
-            <div className="track-fill absolute inset-0 origin-top bg-accent/60 lg:origin-left" />
-            <span className="pulse-rail absolute inset-0"><span className="absolute -left-[3.5px] -top-1 h-2 w-2 rounded-full bg-accent shadow-[0_0_12px_2px_rgb(63_162_255/0.6)]" /></span>
-          </div>
-
-          <ol className="relative grid grid-cols-1 gap-12 lg:grid-cols-3 lg:gap-8">
+        {/* Desktop: the tunnel */}
+        <div className="tunnel relative mt-10 hidden lg:block" aria-hidden="true">
+          <div className="runway" />
+          <div className="tunnel-stage">
             {STEPS.map((s, i) => {
               const Icon = s.icon;
               return (
-                <li key={s.t} className="step relative pl-20 lg:pl-0 lg:pt-20">
-                  <span className="absolute left-0 top-0 grid h-14 w-14 place-items-center rounded-xl border border-line-strong bg-surface">
-                    <Icon size={24} className="text-accent" aria-hidden="true" />
-                  </span>
-                  <span className="caption-4 data text-faint">Step {i + 1}</span>
-                  <h3 className="heading-6 mt-2 text-ink">{s.t}</h3>
-                  <p className="body-6 mt-3 max-w-[340px] text-muted">{s.d}</p>
-                  <span className="caption-4 mt-4 inline-block rounded-md border border-line bg-base px-2 py-1 text-muted">{s.tag}</span>
-
-                  {i === 1 && (
-                    <div className="branch mt-6 flex max-w-[340px] items-start gap-3 rounded-xl border border-line bg-surface p-4">
-                      <HandPalm size={20} className="mt-0.5 shrink-0 text-degrading" aria-hidden="true" />
-                      <p className="body-6 text-muted">
-                        <span className="text-ink">Less than 80% sure?</span> It stops with “not recognised” and hands the
-                        file to a person, so data never reaches a model it does not belong to.
-                      </p>
+                <div key={s.t} className="tunnel-step">
+                  <div className="flex items-start gap-6">
+                    <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-accent text-white shadow-[0_16px_32px_-12px_rgb(11_111_224/0.6)]">
+                      <Icon size={30} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <span className="data caption-4 text-accent">STEP 0{i + 1} / 03</span>
+                      <h3 className="heading-5 mt-1 text-ink">{s.t}</h3>
+                      <p className="body-3 mt-3 max-w-[520px] text-muted">{s.d}</p>
+                      <span className="caption-4 mt-4 inline-block rounded-md border border-line bg-surface px-2 py-1 text-muted">{s.tag}</span>
+                      {i === 1 && (
+                        <p className="body-6 mt-4 flex max-w-[520px] items-start gap-2 text-muted">
+                          <HandPalm size={18} className="mt-0.5 shrink-0 text-degrading" aria-hidden="true" />
+                          <span><span className="text-ink">Less than 80% sure?</span> It stops with “not recognised” and hands the file to a person.</span>
+                        </p>
+                      )}
                     </div>
-                  )}
-                </li>
+                  </div>
+                </div>
               );
             })}
-          </ol>
+          </div>
+          <div className="absolute inset-x-0 bottom-0 flex items-center gap-4">
+            {STEPS.map((s, i) => (
+              <span key={s.t} className={`tunnel-dot tunnel-dot-${i}`} />
+            ))}
+            <span className="relative h-px flex-1 bg-line">
+              <span className="tunnel-fill absolute inset-0 origin-left scale-x-0 bg-accent" />
+            </span>
+          </div>
         </div>
+
+        {/* Phones, reduced motion and screen readers: the steps as a list */}
+        <ol className="tunnel-list mt-12 grid grid-cols-1 gap-6">
+          {STEPS.map((s, i) => {
+            const Icon = s.icon;
+            return (
+              <li key={s.t} className="flex items-start gap-4 rounded-2xl border border-line bg-surface p-5">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-accent text-white">
+                  <Icon size={22} aria-hidden="true" />
+                </span>
+                <div>
+                  <span className="data caption-4 text-accent">Step {i + 1}</span>
+                  <h3 className="heading-6 mt-1 text-ink">{s.t}</h3>
+                  <p className="body-6 mt-2 text-muted">{s.d}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       </div>
     </section>
   );

@@ -36,7 +36,7 @@ export default function ConsoleShowcase() {
           scale: 1,
           y: 0,
           ease: 'power1.out',
-          scrollTrigger: { trigger: stage.current, start: 'top 105%', end: 'top 20%', scrub: 0.8 },
+          scrollTrigger: { trigger: stage.current, start: 'top 105%', end: 'top 20%', scrub: 0.4 },
         },
       );
       gsap.fromTo(
