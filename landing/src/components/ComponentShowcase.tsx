@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { retryImport } from '@/lib/retryImport';
+import { useWarmMount } from '@/lib/useWarmMount';
 import Link from 'next/link';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -28,17 +29,15 @@ export default function ComponentShowcase() {
   const drive = useMemo(() => ({ p: 0 }), []);
   const [idx, setIdx] = useState(0);
   const [active, setActive] = useState(false);
-  const [mount, setMount] = useState(false);
+  // built early, in idle time after the opening shot, so it is ready when the visitor arrives
+  const mount = useWarmMount(root, 1200);
 
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const near = new IntersectionObserver(([e]) => e.isIntersecting && setMount(true), { rootMargin: '120% 0px' });
     const on = new IntersectionObserver(([e]) => setActive(e.isIntersecting), { rootMargin: '100px' });
-    near.observe(el);
     on.observe(el);
     return () => {
-      near.disconnect();
       on.disconnect();
     };
   }, []);

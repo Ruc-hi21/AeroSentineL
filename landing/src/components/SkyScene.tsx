@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
+import SceneWarmup from './SceneWarmup';
 import { Environment, Lightformer, PerformanceMonitor, Sky } from '@react-three/drei';
 import { Turbofan, type TurbofanState } from './TurbofanModel';
 
@@ -1027,6 +1028,7 @@ export default function SkyScene({
     >
       <fog attach="fog" args={['#f6c9a2', 30, 190]} />
       <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(DPR_MAX)} flipflops={3} onFallback={() => setDpr(1)} />
+      <SceneWarmup />
       <hemisphereLight args={['#ffd8b0', '#7a6a9a', 0.9]} />
       <directionalLight position={[0, 12, -100]} intensity={2.2} color="#ffb877" />
       <directionalLight position={[8, 20, 30]} intensity={0.8} color="#ffe9d6" />

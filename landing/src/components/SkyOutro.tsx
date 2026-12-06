@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { retryImport } from '@/lib/retryImport';
+import { useWarmMount } from '@/lib/useWarmMount';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -18,18 +19,16 @@ export default function SkyOutro() {
   const root = useRef<HTMLElement>(null);
   const scroll = useMemo(() => ({ p: 1 }), []);
   const [active, setActive] = useState(false);
-  const [mount, setMount] = useState(false);
+  // built early, in idle time after the opening shot, so it is ready when the visitor arrives
+  const mount = useWarmMount(root, 3500);
 
   // Build the scene only when it is close, and render it only while it is on screen
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const near = new IntersectionObserver(([e]) => e.isIntersecting && setMount(true), { rootMargin: '150% 0px' });
     const on = new IntersectionObserver(([e]) => setActive(e.isIntersecting), { rootMargin: '100px' });
-    near.observe(el);
     on.observe(el);
     return () => {
-      near.disconnect();
       on.disconnect();
     };
   }, []);

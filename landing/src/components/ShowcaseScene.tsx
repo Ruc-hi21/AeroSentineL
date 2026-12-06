@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import SceneWarmup from './SceneWarmup';
 import { Environment, Html, Lightformer, PerformanceMonitor } from '@react-three/drei';
 
 const DPR_MAX = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.35) : 1;
@@ -416,6 +417,7 @@ export default function ShowcaseScene({ drive, active }: { drive: Drive; active:
       onCreated={({ camera }) => camera.lookAt(0, -0.3, 0)}
     >
       <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(DPR_MAX)} flipflops={3} onFallback={() => setDpr(1)} />
+      <SceneWarmup />
       <ambientLight intensity={0.25} />
       <directionalLight position={[4, 6, 5]} intensity={2.2} />
       <directionalLight position={[-6, 1, -3]} intensity={2.4} color={BLUE} />
