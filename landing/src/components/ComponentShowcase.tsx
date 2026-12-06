@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { retryImport } from '@/lib/retryImport';
 import Link from 'next/link';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -10,7 +11,7 @@ import { ArrowUpRight } from '@phosphor-icons/react';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-const ShowcaseScene = dynamic(() => import('./ShowcaseScene'), { ssr: false });
+const ShowcaseScene = dynamic(() => retryImport(() => import('./ShowcaseScene')), { ssr: false });
 
 const ITEMS = [
   { name: 'Turbofan', full: 'Turbofan engine', unit: 'Life in engine cycles', watch: 'Gas path temperatures, pressures and spool speeds, corrected for altitude, Mach and throttle.' },

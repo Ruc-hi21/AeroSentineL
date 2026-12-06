@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { retryImport } from '@/lib/retryImport';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -9,7 +10,7 @@ import { DemoButton, SignInButton } from './ui';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-const SkyScene = dynamic(() => import('./SkyScene'), { ssr: false });
+const SkyScene = dynamic(() => retryImport(() => import('./SkyScene')), { ssr: false });
 
 /* The bookend to the opening: scrolling into the last section climbs back up
    through the clouds and out into the golden sky, where the final call waits. */

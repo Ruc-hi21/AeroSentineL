@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { retryImport } from '@/lib/retryImport';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -10,7 +11,7 @@ import { DemoButton } from './ui';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-const SkyScene = dynamic(() => import('./SkyScene'), { ssr: false });
+const SkyScene = dynamic(() => retryImport(() => import('./SkyScene')), { ssr: false });
 
 // Development review aid: ?introSlow=8 slows the whole shot (the scene reads the same value)
 const slow = () =>
