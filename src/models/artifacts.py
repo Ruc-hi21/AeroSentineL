@@ -32,6 +32,7 @@ DIAGNOSIS_FILE = "diagnosis.joblib"  # components with labelled part conditions 
 
 @dataclass
 class Artifacts:
+    """Loaded model bundle, normalizers, metadata, and SHAP explainers for a single profile."""
     version: str
     subset: str
     metadata: dict
@@ -59,21 +60,25 @@ class Artifacts:
     @property
     def required_columns(self):
         """Columns an input file needs: the modelled sensors, plus settings when there are several conditions."""
+        # Exclude derived channels (e.g. battery 'soh') because they are computed after validation
         derived = {c.key for c in self.spec.derived}
         settings = list(self.spec.settings) if (self.conditions.n_conditions > 1 or self.spec.settings_as_features) else []
         return [s for s in self.sensors if s not in derived] + settings
 
 
 def model_dir(version=MODEL_VERSION, subset=DATASET):
+    """Resolve artifact directory across v1/v2 flat, v3 subset, and v4 component/subset layouts."""
     flat = MODELS_DIR / version
     if (flat / "metadata.json").exists():  # v1/v2 layout: one FD001 model set per version
         return flat if subset == DATASET else flat / subset
     if (flat / subset / "metadata.json").exists():  # v3 layout: turbofan subsets directly under the version
         return flat / subset
+    # v4 layout: models/<version>/<component>/<profile>/
     return flat / spec_of_profile(subset).key / subset
 
 
 def save_artifacts(health, rul, risk, conditions, metadata, version=MODEL_VERSION, subset=DATASET, diagnosis=None):
+    """Serialize trained models, normalizers, optional diagnosis models, and metadata JSON to disk."""
     folder = model_dir(version, subset)
     folder.mkdir(parents=True, exist_ok=True)  # create parent dirs if this is the first run
     if diagnosis:
@@ -100,11 +105,13 @@ def load_artifacts(version=MODEL_VERSION, subset=DATASET):
     loaded = {key: joblib.load(folder / name) for key, name in FILES.items()}
     metadata = json.loads((folder / "metadata.json").read_text(encoding="utf-8"))
     conditions_path = folder / CONDITIONS_FILE
+    # Fall back to single-condition identity normalizer for legacy v1/v2 models without conditions.joblib
     conditions = joblib.load(conditions_path) if conditions_path.exists() else identity_normalizer()
     diagnosis_path = folder / DIAGNOSIS_FILE
     return Artifacts(
         diagnosis=joblib.load(diagnosis_path) if diagnosis_path.exists() else None,
         version=version,
+        # Support both 'subset' (v3+) and legacy 'dataset' (v1/v2) metadata keys
         subset=metadata.get("subset", metadata.get("dataset", subset)),
         metadata=metadata,
         **loaded,

@@ -2,6 +2,7 @@
  * Rotors and airflow show a running engine; the hot section glows with LPT outlet temperature drift. */
 import { T, V2, metal, physical, lathe, axialCylinder, sectionCut, ring, boltCircle, canvasTexture, dispose } from './shared.js?v=7.0.0';
 
+// Sub-assembly list (with axial explode vectors) and 3D C-MAPSS sensor station coordinates.
 const MODULES = [
   { key: 'fan', name: 'Fan', explode: [-2.6, 0, 0], intro: [-7, 0, 0] }, { key: 'lpc', name: 'LPC', explode: [-1.6, 0, 0], intro: [-6, 0, 0] },
   { key: 'hpc', name: 'HPC', explode: [-0.55, 0, 0], intro: [0, -5, 0] }, { key: 'comb', name: 'Combustor', explode: [0.45, 0, 0], intro: [0, -5, 0] },
@@ -22,6 +23,7 @@ const LAYOUT = {
   sensor_21: { mod: 'lpt', pos: [2.1, 1.2, 0.3], side: 'R' },
 };
 
+// Deforms a subdivided unit box into a cambered, twisted, and swept radial airfoil blade.
 function bladeGeometry({ hub, tip, chordHub, chordTip, thick, twistHub, twistTip, sweep = 0 }) {
   const g = new T.BoxGeometry(1, 1, 1, 2, 10, 1);
   const p = g.attributes.position;
@@ -37,6 +39,7 @@ function bladeGeometry({ hub, tip, chordHub, chordTip, thick, twistHub, twistTip
   g.computeVertexNormals();
   return g;
 }
+// Builds a full 360-degree stage of instanced rotor or stator blades around world X at axial station x.
 function bladeRing(geo, mat, count, x, phase = 0) {
   const mesh = new T.InstancedMesh(geo, mat, count), m = new T.Matrix4();
   for (let i = 0; i < count; i++) { m.makeRotationX(phase + (i / count) * Math.PI * 2); mesh.setMatrixAt(i, m); }
@@ -68,6 +71,7 @@ function chevrons(r, x, count, len, mat) {
   return mesh;
 }
 
+// Assembles the sectioned nacelle, core cowl, LP/HP spools, annular combustor, exhaust plug, and GPU gas-path shader.
 export function build() {
   const M = {
     shell: new T.MeshStandardMaterial({ color: 0x2b3139, metalness: 0.35, roughness: 0.62, side: T.DoubleSide }),
@@ -150,7 +154,8 @@ export function build() {
   mods.noz.add(lathe([V2(0.6, 2.85), V2(0.58, 3.2), V2(0.48, 3.7), V2(0.3, 4.15), V2(0.0, 4.55)], M.plug, 64));
   const lpShaft = axialCylinder(0.12, -3.9, 2.9, M.shaft, 24); lpRotors.push(lpShaft); mods.lpc.add(lpShaft);
 
-  // Airflow: the gas path, cool bypass and core heating after the combustor.
+    // Custom vertex/fragment shader advancing 2200 bypass and core air particles along piecewise-linear duct envelopes.
+    // Airflow: the gas path, cool bypass and core heating after the combustor.
   const flowMat = new T.ShaderMaterial({
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     uniforms: { uTime: { value: 0 }, uHeat: { value: 0 }, uPix: { value: 300 }, uFade: { value: 1 } },
@@ -231,6 +236,7 @@ export function build() {
       combLight.intensity = 2.2 + heat * 2;
       flowMat.uniforms.uHeat.value = heat;
     },
+    // Spins LP and HP spools at distinct speeds (HP = 2x LP) and advances airflow shader time.
     tick(dt, tsec, { reduced, explode }) {
       flowMat.uniforms.uFade.value = 1 - explode;
       if (reduced) return;

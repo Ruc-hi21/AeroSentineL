@@ -21,6 +21,7 @@ function N({ v, d = 0 }: { v: number; d?: number }) {
   );
 }
 
+// Benchmark metrics table comparing achieved model performance against target thresholds
 const ROWS: Row[] = [
   {
     p: 'Remaining life error, RMSE',
@@ -71,6 +72,7 @@ const ROWS: Row[] = [
   },
 ];
 
+/** Horizontal range indicator plotting [lo, hi] across [min, max] with an optional goal tick. */
 function Bar({ r }: { r: Range }) {
   const pos = (v: number) => ((v - r.min) / (r.max - r.min)) * 100;
   return (
@@ -92,9 +94,11 @@ function Bar({ r }: { r: Range }) {
   );
 }
 
+/** Evaluation metrics section with scroll-triggered number count-ups and animated range bars. */
 export default function Evaluation() {
   const root = useRef<HTMLDivElement>(null);
 
+  // Animate each `.count` span from 0 to data-v and reveal `.range-fill` bars once on scroll
   useGSAP(
     () => {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -127,6 +131,7 @@ export default function Evaluation() {
   return (
     <section id="evaluation" aria-labelledby="evaluation-title" className="section border-t border-line">
       <div className="wrap">
+        {/* Section header paired with a safety callout card */}
         <div className="grid grid-cols-1 items-end gap-8 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <SectionHead id="evaluation-title" title="Measured, not promised.">
@@ -145,6 +150,7 @@ export default function Evaluation() {
           </Reveal>
         </div>
 
+        {/* Responsive evaluation table (stacked cards on mobile, table layout on md+) */}
         <div ref={root} className="mt-16 overflow-hidden rounded-2xl border border-line">
           <table className="w-full border-collapse text-left">
             <caption className="sr-only">Evaluation parameters, targets and results</caption>

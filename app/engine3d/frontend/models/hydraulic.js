@@ -44,6 +44,7 @@ put('ts4', 'cooler', [-1.05, 0.25, -0.75], 'R');
 put('ce', 'cooler', [-0.4, 0.75, -0.85], 'R');
 put('cp', 'cooler', [-0.4, 0.35, -0.85], 'R');
 
+// Analog bar-pressure dial texture with tick marks and red over-pressure arc.
 const dialTex = () => canvasTexture(256, 256, (g, w, h) => {
   g.fillStyle = '#e8ebef'; g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
   g.strokeStyle = '#1d2126'; g.lineWidth = 4;
@@ -55,6 +56,7 @@ const dialTex = () => canvasTexture(256, 256, (g, w, h) => {
   g.fillStyle = '#1d2126'; g.font = '600 26px sans-serif'; g.textAlign = 'center'; g.fillText('bar', 128, 190);
 });
 
+// Builds an analog pressure gauge with rotating needle pivot oriented along `normal`.
 function gauge(M, pos, normal) {
   const g = new T.Group();
   const body = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.09, 40), M.chrome); body.rotation.x = Math.PI / 2;
@@ -67,6 +69,7 @@ function gauge(M, pos, normal) {
   return { group: g, needle: pivot };
 }
 
+// Finned electric drive motor housing along world X.
 function finnedCylinder(r, len, fins, mat) {
   const g = new T.Group();
   const core = new T.Mesh(new T.CylinderGeometry(r, r, len, 48), mat); core.rotation.z = Math.PI / 2; g.add(core);
@@ -77,6 +80,7 @@ function finnedCylinder(r, len, fins, mat) {
   return g;
 }
 
+// Assembles the hydraulic power unit skid, cooler/tank, pump/motor, valve, accumulator, pipe runs, and oil flow particles.
 export function build() {
   const M = {
     skid: physical(0x22282f, 0.6, 0.4),
@@ -184,6 +188,7 @@ export function build() {
     view: { target: [0.9, -0.75, 0.1], dir: [0.42, 0.55, 1], twin: [5.2, 2.2], hero: [5.4, 2.5], min: 8 },
     groundY: FLOOR,
     labels: { pump: [-0.4, 0.4, 0.9], valve: [1.85, 1.3, 0.6], accumulator: [2.95, 1.1, -0.2], cooler: [-1.4, 1.4, -0.6] },
+    // Applies predicted part condition tints and maps pressure/flow/temperature/cooling z-scores to gauge offsets and rates.
     apply({ modLevel, z, levels }) {
       const tint = (mats, mod, strength) => mats.forEach((mat) => {
         const lv = modLevel[mod];
@@ -199,6 +204,7 @@ export function build() {
       heat = Math.max(0, Math.min(1, ((z.ts1 || 0) + (z.ts3 || 0)) / 6));
       fanRate = 1 + Math.max(0, Math.min(1, (z.cp || 0) / 4));
     },
+    // Updates gauge needles, cooler fan, motor coupling, solenoid LED, rig actuator, and circulating oil particles.
     tick(dt, tsec, { reduced, explode }) {
       oilMat.opacity = 0.85 * (1 - explode);
       // Gauges: the drift sets the baseline, the load cycle swings the valve and accumulator pressures.

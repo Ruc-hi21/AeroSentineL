@@ -14,6 +14,7 @@ from src.models.artifacts import available_subsets, load_artifacts, model_dir, m
 from src.pipeline import analyze
 
 TEST_FILE = RAW_DATA_DIR / f"test_{DATASET}.txt"
+# Gate integration suite on having trained default artifacts and raw test file available.
 pytestmark = pytest.mark.skipif(
     not (model_dir(MODEL_VERSION, DATASET) / "metadata.json").exists() or not TEST_FILE.exists(),
     reason="trained model or dataset not available",
@@ -22,10 +23,12 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def test_df():
+    # Load default C-MAPSS test dataset once per module.
     return read_sensor_file(TEST_FILE)
 
 
 def test_valid_dataset_is_fully_analyzed(test_df):  # TEST-001, TEST-005  # TEST-001, TEST-005
+    # Verify full end-to-end output: RUL bounds, risk probabilities summing to 1, SHAP factors, and cycle history.
     result = analyze(test_df, subset=DATASET)
     assert result.status == "COMPLETED"
     units = result.units
@@ -44,6 +47,7 @@ def test_valid_dataset_is_fully_analyzed(test_df):  # TEST-001, TEST-005  # TEST
 
 
 def test_missing_columns_give_invalid_dataset(test_df):  # TEST-002
+    # Missing required sensors must fail gracefully with INVALID_DATASET rather than crashing.
     result = analyze(test_df.drop(columns=["sensor_11"]), subset=DATASET)
     assert result.status == "FAILED"
     assert result.error["code"] == "INVALID_DATASET"
@@ -51,11 +55,13 @@ def test_missing_columns_give_invalid_dataset(test_df):  # TEST-002
 
 
 def test_garbage_file_gives_invalid_dataset():
+    # Non-tabular text streams must return a structured INVALID_DATASET error.
     result = analyze(io.StringIO("hello world\nthis is not sensor data\n"))
     assert result.status == "FAILED" and result.error["code"] == "INVALID_DATASET"
 
 
 def test_unit_with_few_cycles_is_handled(test_df):  # TEST-003
+    # Units with <=3 cycles still run and receive a "short history" review flag.
     short = test_df[(test_df["unit"] == 1) & (test_df["cycle"] <= 3)]
     result = analyze(short, subset=DATASET)
     assert result.status == "COMPLETED"
@@ -63,6 +69,7 @@ def test_unit_with_few_cycles_is_handled(test_df):  # TEST-003
 
 
 def test_out_of_range_readings_are_flagged(test_df):  # TEST-004
+    # Extreme sensor spikes outside training min/max ranges trigger an out-of-range review warning.
     noisy = test_df[test_df["unit"] == 1].copy()
     noisy.loc[noisy.index[-1], "sensor_11"] = 999.0
     result = analyze(noisy, subset=DATASET)
@@ -70,6 +77,7 @@ def test_out_of_range_readings_are_flagged(test_df):  # TEST-004
 
 
 def test_one_failing_model_gives_partial_result(test_df, monkeypatch):  # TEST-006
+    # Fault isolation: if the risk classifier fails mid-pipeline, RUL predictions still return as PARTIAL.
     artifacts = load_artifacts(MODEL_VERSION, DATASET)
 
     def broken(_):
@@ -84,18 +92,21 @@ def test_one_failing_model_gives_partial_result(test_df, monkeypatch):  # TEST-0
 
 
 def test_missing_model_fails_safely(test_df):  # TEST-007
+    # Requesting an uninstalled model version yields MODEL_UNAVAILABLE without throwing.
     assert not model_status("does_not_exist")["ready"]
     result = analyze(test_df, version="does_not_exist")
     assert result.status == "FAILED" and result.error["code"] == "MODEL_UNAVAILABLE"
 
 
 def test_same_input_gives_same_result(test_df):  # TEST-010
+    # Inference determinism: repeated runs on identical DataFrames yield bit-for-bit equal predictions.
     first, second = analyze(test_df, subset=DATASET), analyze(test_df, subset=DATASET)
     cols = ["predicted_rul", "risk_band", "risk_probability"]
     assert first.units[cols].equals(second.units[cols])
 
 
 def test_file_name_picks_the_subset_model():
+    # Passing a Path automatically extracts subset from filename and records stage timings.
     result = analyze(TEST_FILE)
     assert result.subset == DATASET and "named in the file" in result.profile["reason"]
     assert result.profile["conditions_seen"] == 1 and not result.profile["corrected"]
@@ -109,6 +120,7 @@ MULTI_FILE = RAW_DATA_DIR / f"test_{MULTI}.txt"
 @pytest.mark.skipif(MULTI not in available_subsets() or not MULTI_FILE.exists(),
                     reason="FD002 model or data not available")
 def test_multi_condition_file_is_corrected_and_scored():
+    # Multi-regime FD002 data must cluster 6 operating conditions and apply regime correction before scoring.
     result = analyze(MULTI_FILE)
     assert result.status == "COMPLETED" and result.subset == MULTI
     assert result.profile["corrected"] and result.profile["conditions_seen"] == 6
@@ -117,6 +129,7 @@ def test_multi_condition_file_is_corrected_and_scored():
 
 
 def test_unnamed_data_goes_to_a_model_for_its_kind_of_data(test_df):
+    # Without a filename, profiling inspects operating-setting clusters to pick a single-condition model.
     result = analyze(test_df)  # a DataFrame has no file name, so the model is chosen from the data
     assert result.status == "COMPLETED"
     assert SUBSETS[result.subset]["conditions"] == 1
@@ -124,6 +137,7 @@ def test_unnamed_data_goes_to_a_model_for_its_kind_of_data(test_df):
 
 @pytest.mark.skipif(not MULTI_FILE.exists(), reason="FD002 data not available")
 def test_single_condition_model_flags_unseen_conditions():
+    # Forcing a 6-condition file through a 1-condition model must emit validation & unit review warnings.
     result = analyze(MULTI_FILE, subset=DATASET)
     assert result.status == "COMPLETED"
     assert any("not trained on" in w for w in result.validation["warnings"])
@@ -138,6 +152,7 @@ ROUTER_READY = (MODELS_DIR / MODEL_VERSION / "router" / "router.joblib").exists(
 @pytest.mark.skipif(not ROUTER_READY or "PCOE" not in available_subsets() or not BATTERY_FILE.exists(),
                     reason="router, battery model or data not available")
 def test_battery_file_is_recognised_and_scored():
+    # Router auto-detects battery telemetry, computes SOH, EDA summary, and PCOE RUL predictions.
     result = analyze(BATTERY_FILE)
     assert result.status == "COMPLETED", result.error
     assert result.component == "battery" and result.subset == "PCOE"
@@ -149,6 +164,7 @@ def test_battery_file_is_recognised_and_scored():
 @pytest.mark.skipif(not ROUTER_READY or "FEMTO" not in available_subsets() or not BEARING_FILE.exists(),
                     reason="router, bearing model or data not available")
 def test_bearing_file_is_recognised_and_scored():
+    # Router auto-detects FEMTO bearing vibration logs and predicts minutes-remaining RUL.
     result = analyze(BEARING_FILE)
     assert result.status == "COMPLETED", result.error
     assert result.component == "bearing" and result.subset == "FEMTO"
@@ -162,6 +178,7 @@ POWER_FILE = RAW_DATA_DIR / "sample_IGBT.csv"
 @pytest.mark.skipif(not ROUTER_READY or "UCI" not in available_subsets() or not HYDRAULIC_FILE.exists(),
                     reason="router, hydraulic model or data not available")
 def test_hydraulic_file_is_recognised_scored_and_diagnosed():
+    # UCI hydraulic files additionally run fault-isolation classifiers for cooler, valve, and pump subsystems.
     result = analyze(HYDRAULIC_FILE)
     assert result.status == "COMPLETED", result.error
     assert result.component == "hydraulic" and result.subset == "UCI"
@@ -173,6 +190,7 @@ def test_hydraulic_file_is_recognised_scored_and_diagnosed():
 @pytest.mark.skipif(not ROUTER_READY or "IGBT" not in available_subsets() or not POWER_FILE.exists(),
                     reason="router, IGBT model or data not available")
 def test_power_file_is_recognised_and_scored():
+    # Router auto-detects IGBT semiconductor aging logs and predicts switching-cycle RUL.
     result = analyze(POWER_FILE)
     assert result.status == "COMPLETED", result.error
     assert result.component == "power" and result.subset == "IGBT"
@@ -181,6 +199,7 @@ def test_power_file_is_recognised_and_scored():
 
 @pytest.mark.skipif(not ROUTER_READY, reason="router not trained")
 def test_unrelated_table_is_not_routed_to_any_model():
+    # Out-of-domain tabular data (sklearn wine dataset) is rejected with UNKNOWN_COMPONENT.
     from sklearn.datasets import load_wine
     result = analyze(pd.DataFrame(load_wine().data))
     assert result.status == "FAILED" and result.error["code"] == "UNKNOWN_COMPONENT"
@@ -188,5 +207,6 @@ def test_unrelated_table_is_not_routed_to_any_model():
 
 
 def test_turbofan_file_forced_into_another_component_is_rejected(test_df):
+    # Explicitly forcing an incompatible component schema must fail with INVALID_DATASET.
     result = analyze(test_df, component="battery")
     assert result.status == "FAILED" and result.error["code"] == "INVALID_DATASET"

@@ -64,6 +64,7 @@ function gearGeometry(r, n, width, bore, hand, holes = 0, phase = 0) {
   return g;
 }
 
+// Deep-groove ball bearing sub-assembly: outer/inner races, outboard seal, and rotating ball cage.
 function bearing(M, rOut, rIn, width) {
   const g = new T.Group(), mid = (rOut + rIn) / 2, ball = (rOut - rIn) * 0.3;
   const ringP = (a, b) => [V2(a, -width / 2), V2(b, -width / 2), V2(b, width / 2), V2(a, width / 2), V2(a, -width / 2)];
@@ -81,6 +82,7 @@ const plate = (w, h, d, mat, x, y, z, r = 0.04) => {
   const m = new T.Mesh(new T.RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 3, h / 3, d / 3)), mat); m.position.set(x, y, z); return m;
 };
 
+// Stud-mounted cylindrical accelerometer aligned along surface `normal` with routed sensor cable.
 function accelerometer(M, at, normal, cableTo) {
   const g = new T.Group();
   const base = new T.Mesh(new T.CylinderGeometry(0.17, 0.17, 0.06, 6), M.sensorCap); base.position.y = 0.03;
@@ -101,6 +103,7 @@ const nameplate = () => canvasTexture(512, 192, (g, w, h) => {
   g.font = '400 28px "IBM Plex Mono", monospace'; g.fillText('RATIO 4.56:1   2 STAGE', 26, 110); g.fillText('S/N AS-AGB-0113', 26, 152);
 });
 
+// Assembles the sectioned gearbox casing, three shafts, two helical gear stages, six bearings, accelerometers, and oil splash simulation.
 export function build() {
   const gsap = window.gsap;
   const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -234,6 +237,7 @@ export function build() {
     view: { target: [0, -0.45, 0], dir: [0.55, 0.36, 1], twin: [3.9, 3.0], hero: [4.4, 3.5], min: 7 },
     groundY: y0 - t - 0.2,
     labels: { shaft: [-2.7, YA + 0.6, 1.6], rolling: [0, y1 + 0.4, 1.6], races: [XB + 0.6, YC - 0.9, 1.6], housing: [0, y1 + 0.75, -0.5] },
+    // Maps module severity to emissive glow and RMS vibration z-scores to casing shake & accelerometer wave rings.
     apply({ modLevel, z, levels }) {
       const tint = (mats, mod, strength) => mats.forEach((mat) => {
         const lv = modLevel[mod];
@@ -251,6 +255,7 @@ export function build() {
         vib[i].color.set(lv < 0 ? 0x5fd4f8 : levels[lv].color);
       });
     },
+    // Advances coupled gear-ratio shaft rotations, ball cages, oil droplet physics, vibration waves, and stage/bearing explode offsets.
     tick(dt, tsec, { reduced, explode }) {
       // Exploded view: the two stages part along their shafts, bearings move outward, all in their own lanes.
       st1.position.x = -0.5 * explode; st2.position.x = 0.5 * explode;

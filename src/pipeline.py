@@ -42,6 +42,7 @@ logger = logging.getLogger("aerosentinel")  # root logger for all pipeline event
 
 @dataclass
 class AnalysisResult:
+    """Container for all pipeline outputs, stage statuses, timings, and any terminal error."""
     job_id: str
     status: str = "PROCESSING"
     model_version: str | None = None
@@ -62,10 +63,12 @@ class AnalysisResult:
 
     @property
     def spec(self):
+        # Resolve the ComponentSpec object on demand from the chosen component key
         return get(self.component)
 
 
 def _fail(result, exc):
+    # Mark job as FAILED with structured error payload matching AeroSentinelError contract
     result.status = "FAILED"
     result.error = {"code": exc.code, "message": exc.message, "requestId": result.job_id}
     logger.warning("job=%s failed code=%s", result.job_id, exc.code)
@@ -74,6 +77,7 @@ def _fail(result, exc):
 
 @contextmanager
 def _timed(result, name):
+    # Record elapsed wall-clock milliseconds for a named stage even if it raises
     start = time.perf_counter()
     try:
         yield
@@ -94,6 +98,7 @@ def _run_stage(result, name, fn):
 
 def _review_reasons(units, history, spec):
     """Why each unit needs a human look. Empty list = no flag."""
+    # Precompute per-unit flags across full history before iterating summary rows
     out_of_range = history.groupby("unit")["out_of_range"].any()
     unknown_condition = ~history.groupby("unit")["condition_known"].all()
     cycles_seen = history.groupby("unit").size()
@@ -104,6 +109,7 @@ def _review_reasons(units, history, spec):
             r.append("high risk")
         if row.get("risk_probability", 1.0) < LOW_CONFIDENCE:
             r.append("low confidence")
+        # Flag when RUL-implied band and classifier band differ by more than one severity step
         if "predicted_rul" in row and "risk_band" in row:
             gap = abs(rul_to_band([row["predicted_rul"]], spec.risk_limits)[0] - RISK_BANDS.index(row["risk_band"]))
             if gap > 1:
@@ -121,6 +127,7 @@ def _review_reasons(units, history, spec):
 def _schema_component(df):
     """Fallback when no recognition model is trained: the component whose channel names the file has."""
     cols = set(df.columns)
+    # Pick the component sharing the most known channel keys; require at least one overlapping column
     best = max(COMPONENTS.values(), key=lambda s: len(cols & set(s.channel_keys)))
     return best.key if cols & set(best.channel_keys) else None
 
@@ -129,20 +136,24 @@ def _recognise(result, df, component, subset, version):
     """Decide the component. An explicit subset or component wins, but the model's view is still recorded."""
     router = load_router(version)
     routing = router.route(df) if router is not None else None
+    # An explicit subset implies its owning component
     if subset is not None:
         component = spec_of_profile(subset).key
     chosen = component
     if chosen is None:
         if routing is None:
+            # No trained router: fall back to matching canonical/alias column names
             chosen = _schema_component(df)
             if chosen is None:
                 raise UnknownComponentError("Could not tell which component this data comes from.")
         elif routing["component"] is None:
+            # Router ran but either predicted unknown or fell below confidence threshold
             raise UnknownComponentError(
                 f"The component-recognition model could not place this file ({routing['reason']}). "
                 "Use a turbofan, battery or bearing file in the documented layout, or choose the component.")
         else:
             chosen = routing["component"]
+    # Store both the router output (if available) and whether the final choice came from user override
     result.routing = {**(routing or {"label": None, "confidence": None, "probabilities": {}, "signals": [],
                                       "reason": "recognition model not trained; matched by column names"}),
                       "chosen": chosen, "by_user": component is not None or subset is not None,
@@ -201,6 +212,7 @@ def analyze(source, version=MODEL_VERSION, subset=None, name=None, component=Non
     """
     result = AnalysisResult(job_id=f"job_{uuid.uuid4().hex[:8]}")
     start = time.perf_counter()
+    # Infer filename for subset detection when caller passes a filesystem path
     if name is None and isinstance(source, (str, Path)):
         name = Path(source).name
 
@@ -210,18 +222,20 @@ def analyze(source, version=MODEL_VERSION, subset=None, name=None, component=Non
             df = source if isinstance(source, pd.DataFrame) else read_sensor_file(source)
         with _timed(result, "eda"):
             result.eda = eda.profile(df)
+        # Reject empty or non-numeric uploads early before component routing
         if result.eda["rows"] == 0 or result.eda["numeric_columns"] < 2:
             raise InvalidDataError("The file has no numeric sensor data to analyze.")
         with _timed(result, "route"):
             result.component = _recognise(result, df, component, subset, version)
         spec = get(result.component)
+        # Rename component-specific column aliases to canonical internal channel names
         df = to_canonical(df, spec)
         reason = "chosen by the user"
         if subset is None:
             subset, reason = _choose_profile(spec, df, name, version)
         artifacts = load_artifacts(version, subset)
         result.model_version, result.subset = version, subset
-        upload = df
+        upload = df  # keep pre-merge upload rows so only new readings are persisted later
         if store is not None:
             df = _join_history(result, store, df, spec, subset)
         with _timed(result, "validate"):
@@ -242,6 +256,7 @@ def analyze(source, version=MODEL_VERSION, subset=None, name=None, component=Non
         return _fail(result, ProcessingError("The dataset could not be processed."))
     result.stages["preprocessing"] = "ok"
 
+    # Surface a validation warning when readings fall outside trained operating-condition clusters
     unknown = int((~df["condition_known"]).sum())
     if unknown:
         result.validation["warnings"].append(
@@ -262,6 +277,7 @@ def analyze(source, version=MODEL_VERSION, subset=None, name=None, component=Non
     # With several operating conditions these are the corrected readings (at the reference condition).
     history = df[["unit", "cycle", "condition", "condition_known", "health_score", "health_condition",
                   "out_of_range"] + [c for c in [*spec.settings, *spec.model_channels] if c in df]].copy()
+    # Select each unit's latest cycle row for summary reporting and SHAP explanations
     last = df.groupby("unit")["cycle"].idxmax().to_numpy()
     X_last = X.loc[last]
     units = history.loc[last, ["unit", "cycle", "condition", "health_condition", "health_score"]].reset_index(drop=True)
@@ -290,6 +306,7 @@ def analyze(source, version=MODEL_VERSION, subset=None, name=None, component=Non
             units[f"p_{band.lower()}"] = np.round(proba[:, i], 3)
 
     def explain():
+        # Explain only the stages that succeeded; risk explanations target each unit's predicted band
         if result.stages.get("rul") == "ok":
             units["rul_factors"] = artifacts.rul_explainer.explain(X_last)
         if result.stages.get("risk") == "ok":
@@ -311,6 +328,7 @@ def analyze(source, version=MODEL_VERSION, subset=None, name=None, component=Non
         _run_stage(result, "diagnosis", diagnose)
     _run_stage(result, "explain", explain)
 
+    # Require at least one core prediction stage (RUL or risk) to succeed
     if result.stages["rul"] != "ok" and result.stages["risk"] != "ok":
         return _fail(result, PredictionError("Both RUL and risk prediction failed."))
 

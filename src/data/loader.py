@@ -14,11 +14,12 @@ from src.errors import InvalidDataError
 
 DELIMITERS = [",", ";", "\t", "|"]  # tried in this order; plain whitespace is the fallback (NASA C-MAPSS layout)
 SAMPLE_LINES = 60  # lines inspected to work out the layout
-_NUMBER = re.compile(r"^[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$")
+_NUMBER = re.compile(r"^[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$")  # matches int/float/scientific notation
 
 
 def _decode(content):
     """Bytes to text: UTF-16 (Excel 'Unicode text' exports), UTF-8 with or without a BOM, else Latin-1."""
+    # Check UTF-16 BOM markers before falling back to UTF-8 or Latin-1
     if content[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return content.decode("utf-16")
     try:
@@ -28,6 +29,7 @@ def _decode(content):
 
 
 def _read_text(source):
+    # Accept either filesystem paths or file-like upload buffers
     if isinstance(source, (str, Path)):
         return _decode(Path(source).read_bytes())
     content = source.read()  # file-like object, e.g. a Streamlit upload
@@ -35,6 +37,7 @@ def _read_text(source):
 
 
 def _split(line, sep):
+    # Split on arbitrary whitespace when sep is None, otherwise on the literal delimiter
     return line.split() if sep is None else line.split(sep)
 
 
@@ -49,6 +52,7 @@ def _layout(lines):
     for sep in [*DELIMITERS, None]:
         counts = [len(_split(line, sep)) for line in lines]
         common, n = Counter(counts).most_common(1)[0]
+        # Require >=60% line agreement on >=2 columns, preferring the separator yielding the widest table
         if common >= 2 and n >= max(2, 0.6 * len(counts)) and (best is None or common > best[2]):
             best = (sep, next(i for i, c in enumerate(counts) if c == common), common)
     return (best[0], best[1]) if best else (None, 0)
@@ -64,6 +68,7 @@ def read_sensor_file(source):
 
     The layout is worked out from the file itself: comma, semicolon, tab, pipe or whitespace separated,
     decimal commas (semicolon files from European Excel), UTF-8/UTF-16 text, and title lines above the table."""
+    # Normalize CR/CRLF line endings and discard blank or '#' comment lines
     text = _read_text(source).replace("\r\n", "\n").replace("\r", "\n")
     lines = [line for line in text.split("\n") if line.strip() and not line.lstrip().startswith("#")]
     if not lines:
@@ -72,6 +77,7 @@ def read_sensor_file(source):
     sep, start = _layout(lines[:SAMPLE_LINES])
     lines = lines[start:]
     header = _is_header(_split(lines[0], sep))
+    # Detect European decimal commas when separator is not ',' and sample data has digit-comma-digit without '.'
     sample = " ".join(lines[1:SAMPLE_LINES] if header else lines[:SAMPLE_LINES])
     decimal = "," if sep in (";", "\t", None) and re.search(r"\d,\d", sample) and "." not in sample else "."
     try:
@@ -84,6 +90,7 @@ def read_sensor_file(source):
         df.columns = [str(c).strip().strip('"') for c in df.columns]  # stray quotes or whitespace in headers
         return df
 
+    # Headerless files are only accepted if they match the 26-column NASA C-MAPSS schema
     if df.shape[1] != len(RAW_COLUMNS):
         raise InvalidDataError(
             f"Expected {len(RAW_COLUMNS)} columns (unit, cycle, 3 settings, 21 sensors), "
@@ -101,14 +108,17 @@ def data_file(kind, profile=DATASET):
 
 
 def _load(kind, profile):
+    # Read raw dataset and normalize column names to canonical component schema
     return to_canonical(read_sensor_file(data_file(kind, profile)), spec_of_profile(profile))
 
 
 def load_train(dataset=DATASET):
+    """Load canonicalized training table for the specified dataset profile."""
     return _load("train", dataset)
 
 
 def load_test(dataset=DATASET):
+    """Load canonicalized test table for the specified dataset profile."""
     return _load("test", dataset)
 
 

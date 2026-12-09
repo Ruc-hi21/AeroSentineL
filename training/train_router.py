@@ -28,6 +28,7 @@ SLICES_PER_FILE = {"train": 220, "test": 80}
 
 
 def _table(profile, kind):
+    # Load train/test/sample file in canonical columns and drop training-only label columns.
     path = data_file(kind, profile)
     if kind == "sample":
         path = path.with_name(f"sample_{profile}.csv")
@@ -44,11 +45,13 @@ def slice_table(df, rng):
     k = int(rng.integers(1, min(len(units), 80) + 1))
     chosen = rng.choice(units, size=k, replace=False)
     parts = []
+    # Truncate each sampled unit at a random cycle count >= 8 (when available).
     for u in chosen:
         part = df[df["unit"] == u].sort_values("cycle")
         end = int(rng.integers(min(len(part), 8), len(part) + 1))
         parts.append(part.iloc[:end])
     out = pd.concat(parts, ignore_index=True)
+    # Randomly drop up to 25% of feature columns and apply 1% multiplicative jitter.
     values = [c for c in out.columns if c not in ("unit", "cycle")]
     drop = rng.choice(values, size=int(rng.integers(0, max(1, len(values) // 4) + 1)), replace=False)
     out = out.drop(columns=list(drop))
@@ -70,6 +73,7 @@ def synthetic_unknown(rng):
         df = pd.DataFrame(np.column_stack([data.data, np.ravel(data.target)[: len(data.data)][:, None]]
                                           if np.ndim(data.target) == 1 else data.data))
         return df.sample(frac=rng.uniform(0.3, 1.0), random_state=int(rng.integers(1e9)))
+    # Generate synthetic multi-unit time-series tables using Gaussian noise, random walks, linear trends, or sinusoids.
     n_units = int(rng.integers(1, 40))
     n_cols = int(rng.integers(3, 30))
     rows = []
@@ -97,11 +101,13 @@ def synthetic_unknown(rng):
 
 
 def build_examples(kind, rng):
+    # Generate labeled fingerprint vectors for all known components plus 50% extra synthetic 'unknown' examples.
     X, y = [], []
     for spec in COMPONENTS.values():
         for profile in spec.profiles:
             sources = [_table(profile, kind)] + ([_table(profile, "sample")] if kind == "test" else [])
             for df in [s for s in sources if s is not None]:
+                # Balance slice counts per profile so multi-profile components (turbofan) don't dominate.
                 n = SLICES_PER_FILE[kind] // max(1, len(spec.profiles) // 2)
                 for _ in range(n):
                     fp = fingerprint(slice_table(df, rng))
@@ -118,6 +124,7 @@ def build_examples(kind, rng):
 
 
 def train_router():
+    # Train the XGBoost ComponentRouter classifier, evaluate thresholded routing on unseen test slices, and save it.
     rng = np.random.default_rng(SEED)
     X_train, y_train = build_examples("train", rng)
     X_test, y_test = build_examples("test", rng)
@@ -127,6 +134,7 @@ def train_router():
                           tree_method="hist", random_state=SEED, n_jobs=-1)
     model.fit(X_train, np.array([codes[v] for v in y_train]))
 
+    # Compute raw accuracy and thresholded routing behavior (routed correctly, held back, misrouted, rejected).
     proba = model.predict_proba(X_test)
     pred = np.array(CLASSES)[proba.argmax(axis=1)]
     conf = proba.max(axis=1)

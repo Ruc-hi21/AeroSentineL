@@ -35,6 +35,7 @@ const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const D = (s) => (REDUCED ? 0 : s); // motion duration token, collapsed under reduced motion
 
 /* ------------------------------------------------------------------ Streamlit bridge */
+// Detects iframe hosting and wraps Streamlit's postMessage protocol (ready, height, and sensor selection callback).
 const IN_ST = window.parent !== window;
 const post = (type, extra = {}) => IN_ST && window.parent.postMessage({ isStreamlitMessage: true, type, ...extra }, '*');
 const Bridge = {
@@ -62,6 +63,7 @@ const level = (z) => LEVELS.findIndex((l) => z >= l.at); // 0 critical .. 2 elev
 const levelColor = (z) => { const i = level(z); return i < 0 ? C.text3 : LEVELS[i].color; };
 
 /* ------------------------------------------------------------------ state */
+// Shared viewer state: replay timeline cursor (t), playback speed, selection/hover, explode blend, and active flags.
 const S = {
   mode: 'twin', data: null, dataId: null, N: 0, t: 0, playing: false, speed: 1, lastIdx: -1, maxBand: 0,
   critSeen: new Set(), selected: null, hovered: null, explode: 0, panels: true, rotate: false,
@@ -70,6 +72,7 @@ const S = {
 let MODEL = null; // the component model on screen (see ./models/*.js)
 
 /* ------------------------------------------------------------------ renderer, scene, camera */
+// Antialiasing is handled via HalfFloatType MSAA render target in EffectComposer below.
 const app = $('app');
 const canvas = $('gl');
 const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -123,6 +126,7 @@ const fill = new T.DirectionalLight(0x9fb8d8, 0.45); fill.position.set(-6, 2, -6
 const rim = new T.DirectionalLight(0x3f8cff, 1.3); rim.position.set(-5, 5, -9); scene.add(rim);
 const under = new T.DirectionalLight(0x5fd4f8, 0.35); under.position.set(4, -6, 3); scene.add(under);
 
+// Constrained orbit controls: pan disabled, polar angle clamped above the floor, and user drag cancels camera fly-to tweens.
 const camera = new T.PerspectiveCamera(32, 1, 0.1, 200);
 const controls = new T.OrbitControls(camera, canvas);
 controls.enableDamping = true;
@@ -264,6 +268,7 @@ const modEls = {};
 // Built models are kept, so switching back to a component is instant (geometry, textures and compiled
 // shaders all stay warm).
 const CACHE = new Map();
+// Swaps the active component model (using CACHE for instant revisit), rebuilds module strip & home framing.
 function useModel(key) {
   key = BUILDERS[key] ? key : 'turbofan';
   if (MODEL && MODEL.key === key) return false;
@@ -285,6 +290,7 @@ function useModel(key) {
   resize();
   return true;
 }
+// Wires clipping plane into standard/physical materials and enables shadow casting on opaque meshes.
 function prepareModel() {
   MODEL.root.traverse((o) => {
     const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
@@ -294,6 +300,7 @@ function prepareModel() {
     if (o.userData.receive !== false) o.receiveShadow = true;
   });
 }
+// Creates 3D sensor station markers (core dot, pulsing alarm halo sprite, selection ring sprite) inside each module/layer.
 function buildMarkers() {
   const out = {};
   for (const [k, L] of Object.entries(MODEL.layout)) {
@@ -378,6 +385,7 @@ function sizeTimeline() {
   tlx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 const TL = { l: 34, r: 74, t: 6, b: 14 };
+// Draws RUL curve, health score curve, threshold lines, risk-band strip, and interactive playhead on #timeline.
 function drawTimeline() {
   const d = S.data; tlx.clearRect(0, 0, tlW, tlH);
   if (!d || tlW < 10) return;
@@ -492,6 +500,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 /* ------------------------------------------------------------------ camera */
+// Computes camera distance from MODEL.view bounding half-extents so the model fits inside the unoccluded HUD viewport.
 let W = 1, H = 1;
 const home = { pos: new T.Vector3(), target: new T.Vector3(-0.2, 0, 0), dir: new T.Vector3(0.55, 0.34, 1).normalize() };
 function homeDistance() {
@@ -568,6 +577,7 @@ canvas.addEventListener('click', () => { if (S.hovered && S.mode === 'twin') sel
 canvas.addEventListener('dblclick', () => { S.selected = null; refreshSelection(); flyHome(0.8); });
 
 /* ------------------------------------------------------------------ apply state */
+// Interpolates telemetry at cursor S.t, updates module/marker severity, drives MODEL.apply, and updates HUD DOM every 2nd frame.
 const tmpColor = new T.Color();
 function applyState(dt, tsec, rawDt = dt) {
   const d = S.data;
@@ -694,6 +704,7 @@ function strokePath(pts, frac) {
   lx.stroke();
   return end;
 }
+// Projects 3D marker positions onto #lines 2D canvas, draws cubic-Bezier leader lines for drifting/active sensors, and draws exploded module labels.
 function drawOverlay(tsec) {
   lx.clearRect(0, 0, W, H);
   if (S.mode !== 'twin' || !S.data) return;
@@ -816,6 +827,7 @@ function runIntro(withHud) {
 function heroMotion() { S.explode = 0; }
 
 /* ------------------------------------------------------------------ loop */
+// Main animation loop: steps replay cursor, applies explode offsets & ghosting, ticks active model, renders post-processing & 2D overlays.
 let last = performance.now();
 function frame() {
   requestAnimationFrame(frame);
@@ -883,6 +895,7 @@ function warmUp() {
 }
 
 /* ------------------------------------------------------------------ args from Streamlit */
+// Handles Streamlit render updates ('hero' landing showcase vs 'twin' telemetry replay) and standalone URL fallback.
 function onRender(args) {
   const mode = args.mode || 'twin';
   if (mode !== S.mode) { S.mode = mode; app.className = `mode-${mode}`; heroMotion(mode === 'hero'); resize(); }

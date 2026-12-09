@@ -1,9 +1,11 @@
+/* Self-hosted IBM Plex typography served from Streamlit static assets */
 @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("/app/static/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "IBM Plex Sans"; font-weight: 500; src: url("/app/static/fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("/app/static/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("/app/static/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("/app/static/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); }
 
+/* Design tokens: dark-console palette, dynamic --state color, motion easings, and HUD frame dimensions */
 :root {
   --bg: #0e1013; --surface: #16191d; --surface-2: #1d2126; --line: #262b31; --line-strong: #353b43;
   --text-1: #e6e8eb; --text-2: #a6adb6; --text-3: #7f8790; --accent: #3fa2ff;
@@ -23,6 +25,7 @@ body { font-family: var(--sans); font-size: 13px; color: var(--text-1); -webkit-
   border: 1px solid var(--line); border-radius: 2px; }
 /* brand hairline along the top edge of the viewer */
 #app::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 6; background: var(--brand-grad); opacity: .9; }
+/* Layering: #gl (bottom WebGL), #lines (non-interactive 2D overlay), #hud (pass-through except buttons/rows/canvas) */
 #gl, #lines { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #gl { cursor: grab; } #gl:active { cursor: grabbing; }
 #lines { pointer-events: none; z-index: 2; }
@@ -82,6 +85,7 @@ body { font-family: var(--sans); font-size: 13px; color: var(--text-1); -webkit-
 .panel h3 em.c { color: #fa4d56; } .panel h3 em.w { color: #ff832b; }
 .panel h3 b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rows { flex: 1; overflow: hidden auto; }
+/* Sensor row: code, name, formatted value, and sigma drift; .hot/.crit/.sel apply severity accent bars and pulse dots */
 .row { display: grid; grid-template-columns: 50px 1fr auto 46px; column-gap: 6px; align-items: baseline;
   padding: 5px 12px; cursor: pointer; border-bottom: 1px solid #1a1d22; position: relative;
   transition: background 160ms var(--ease); }
@@ -157,6 +161,7 @@ body { font-family: var(--sans); font-size: 13px; color: var(--text-1); -webkit-
 .mode-hero#app, .mode-hero #app { border: 0; }
 .mode-hero#app::before { display: none; }
 
+/* Responsive narrowing and reduced-motion overrides */
 @media (max-width: 980px) {
   :root { --panel-w: 196px; }
   .row { grid-template-columns: 44px 1fr 40px; }

@@ -31,6 +31,7 @@ MAX_GAP_S = 120  # a pause longer than this between captures is removed from the
 
 
 def _f(x):
+    # Flatten MATLAB waveform struct fields into a 1D float array.
     return np.asarray(x, dtype=float).ravel()
 
 
@@ -40,6 +41,7 @@ def capture_features(td):
     dt = float(td.dt)
     if vge.size < 1000 or not np.isfinite(vge).any():
         return None
+    # Separate gate-on and gate-off plateaus using thresholds relative to the 95th percentile gate voltage.
     hi = np.nanpercentile(vge, 95)
     on = vge > 0.6 * hi
     off = vge < 0.2 * hi
@@ -50,6 +52,7 @@ def capture_features(td):
     v_on, v_off = np.nanmedian(vce[on]), np.nanmedian(vce[off])
     swing = v_off - v_on
     t_off = []
+    # Measure 10%-to-90% collector-emitter voltage rise time over up to 4 turn-off edges.
     for e in edges_off[:4]:
         seg = vce[e:e + int(50e-6 / dt)]
         if seg.size < 10 or swing <= 0:
@@ -69,6 +72,7 @@ def _steady(m):
     """Package and heat-sink temperature with their epoch times (field spellings differ by file)."""
     ss = np.atleast_1d(m.steadyState)
     t, pkg, hs = [], [], []
+    # Handle both 'Temperature' and typo 'Tempurature' field spellings present across NASA MAT files.
     for s in ss:
         td = s.timeDomain
         ep = float(getattr(s, "timeEpoch", 0) or 0)
@@ -82,6 +86,7 @@ def _steady(m):
 
 
 def read_session(path):
+    # Parse one MATLAB session file, extracting transient switching features and nearest steady-state temperatures.
     m = sio.loadmat(path, squeeze_me=True, struct_as_record=False)["measurement"]
     st, pkg, hs = _steady(m)
     rows = []
@@ -90,6 +95,7 @@ def read_session(path):
         feats = capture_features(tr.timeDomain)
         if feats is None or ep <= 0:
             continue
+        # Join the median temperature within a local +/-20 steady-state sample window around the transient epoch.
         if st.size:
             k = np.searchsorted(st, ep).clip(1, st.size - 1)
             win = slice(max(0, k - 20), k + 20)
@@ -100,6 +106,7 @@ def read_session(path):
 
 
 def read_device(root, files):
+    # Stitch all sessions for one device, strip inter-session pauses, and aggregate per ageing minute.
     parts = [read_session(Path(root) / f) for f in files]
     df = pd.concat([p for p in parts if len(p)], ignore_index=True).sort_values("epoch")
     gaps = df["epoch"].diff().fillna(0).to_numpy().copy()
@@ -107,6 +114,7 @@ def read_device(root, files):
     df["age_s"] = np.cumsum(gaps)
     df["minute"] = (df["age_s"] // 60).astype(int) + 1
     out = df.drop(columns=["epoch", "age_s"]).groupby("minute", as_index=False).mean()
+    # Compute apparent on-resistance (Ron = Vce_on / Ic_on) where collector current is non-trivial.
     out["r_on"] = out["vce_on"] / out["ice_on"].where(out["ice_on"].abs() > 0.1)
     # Heat-sink readings are constant (logger scaling) and turn-off times are mostly missing: not used.
     return out.drop(columns=["sink_temp", "t_off_us"], errors="ignore").round(5)

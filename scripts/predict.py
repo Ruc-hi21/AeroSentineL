@@ -13,10 +13,12 @@ from src.pipeline import analyze
 
 
 def _sensors(factors, n=3):  # n=3 keeps table width manageable
+    # Format up to n top contributing sensor names from a unit's factor list.
     return ", ".join(f["sensor"] for f in factors[:n]) if isinstance(factors, list) else "-"
 
 
 def main(path, subset=None):
+    # Execute the end-to-end prediction pipeline and abort with exit code 1 if validation/inference fails.
     result = analyze(path, subset=subset)
     print(f"\nJob {result.job_id} | model {result.model_version} {result.subset} | status {result.status}")
     if result.profile:
@@ -28,10 +30,12 @@ def main(path, subset=None):
     for warning in result.validation["warnings"]:
         print(f"Warning: {warning}")
 
+    # Rank units from highest risk severity and lowest predicted RUL downward.
     units = result.units.copy()
     units["severity"] = units["risk_band"].map(RISK_BANDS.index)  # numeric sort key
     units = units.sort_values(["severity", "predicted_rul"], ascending=[False, True])
 
+    # Build a compact console/CSV summary table for all evaluated units.
     table = pd.DataFrame({
         "unit": units["unit"],
         "cycle": units["cycle"],
@@ -48,6 +52,7 @@ def main(path, subset=None):
     with pd.option_context("display.width", 200, "display.max_colwidth", 60):
         print(table.head(15).to_string(index=False))  # show top 15 highest-risk units
 
+    # Persist the full ranked prediction table to reports/latest_predictions.csv.
     out = REPORTS_DIR / "latest_predictions.csv"  # overwritten on each run
     out.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(out, index=False)

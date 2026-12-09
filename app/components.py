@@ -50,6 +50,7 @@ ZONES = zones(get("turbofan"))
 
 # ---------------------------------------------------------------- state
 def get_result():
+    # Retrieve the latest successful AnalysisResult stored in Streamlit session state.
     return st.session_state.get("result")
 
 
@@ -70,11 +71,13 @@ def run_analysis(name, content, subset=None, component=None):
     The pipeline reads the file itself, so an unreadable file comes back as a FAILED result with a plain message
     instead of an exception on the page."""
     result = analyze(io.BytesIO(content), subset=subset, name=name, component=component, store=history_store())
+    # Always update last_run and last_file so Data check can diagnose failures, while preserving prior good results.
     st.session_state["last_run"] = result
     st.session_state["last_file"] = (name, content)  # the admin data check profiles the file that was analysed
     if result.status != "FAILED":
         st.session_state["result"] = result
         st.session_state["source_name"] = name
+        # Clear any unit selection from the previous file so pickers default to the new fleet's top unit.
         st.session_state.pop("selected_unit", None)
     return result
 
@@ -221,6 +224,7 @@ def active_spec():
 
 
 def require_model(subset=None):
+    # Verify that trained artifacts for the target profile exist before loading them, stopping the page if missing.
     subset = subset or active_subset()
     status = model_status(MODEL_VERSION, subset)
     if not status["ready"]:
@@ -231,6 +235,7 @@ def require_model(subset=None):
 
 def fleet(result):
     """Units with condition state, in urgency order (cached per analysis job)."""
+    # Cache urgency-sorted fleet table in session_state keyed by job_id to avoid recomputing across tabs/widgets.
     cache = st.session_state.setdefault("_fleet_cache", {})
     if result.job_id not in cache:
         cache.clear()
@@ -243,6 +248,7 @@ def band_label(band):
 
 
 def unit_label(row):
+    # Format a picker option with unit id, condition state, and predicted RUL when available.
     spec = insights.spec_of(row)
     state = STATE_LABEL[insights.engine_state(row)]
     rul = f"   {spec.rul_short} {insights.life(row['predicted_rul'], spec)}" if "predicted_rul" in row else ""
@@ -258,6 +264,7 @@ def unit_picker(units, key="unit", label=None):
     label = label or insights.spec_of(units).unit_title
     ordered = insights.add_states(units)
     options = ordered["unit"].tolist()
+    # Sync each page's widget key (`<key>_picker`) with the cross-page `selected_unit` state.
     current = st.session_state.get("selected_unit")
     index = options.index(current) if current in options else 0
     lookup = units.set_index("unit")
@@ -378,6 +385,7 @@ def rul_chart(unit_history, row=None, height=360, spec=None):
     """Predicted RUL per cycle with band zones; the latest cycle carries the 80% range."""
     spec = spec or (insights.spec_of(row) if row is not None else get("turbofan"))
     has_band = "risk_band" in unit_history
+    # Optionally stack a thin risk-band strip below the main RUL line on a shared cycle axis.
     fig = make_subplots(rows=2 if has_band else 1, cols=1, shared_xaxes=True, vertical_spacing=0.04,
                         row_heights=[0.9, 0.1] if has_band else [1])
     _band_zones(fig, row=1, col=1, spec=spec)
@@ -387,6 +395,7 @@ def rul_chart(unit_history, row=None, height=360, spec=None):
     last = unit_history.iloc[-1]
     _end_label(fig, last["cycle"], last["predicted_rul"], insights.life(last["predicted_rul"], spec), T["accent"], row=1, col=1)
     if row is not None and "rul_low" in row:
+        # Plot the conformal 80% prediction interval as asymmetric error bars on the latest cycle.
         fig.add_trace(go.Scatter(
             x=[row["cycle"]], y=[row["predicted_rul"]], mode="markers", name=f"80% range, latest {spec.time_title.lower()}",
             marker=dict(color=T["accent"], size=8, line=dict(color=T["bg"], width=2)),
@@ -557,11 +566,13 @@ def health_heatmap(units, history, threshold, critical, rows=20, window=60, bloc
     spec = insights.spec_of(units)
     top = units.head(rows)["unit"].tolist()
     h = history[history["unit"].isin(top)].copy()
+    # Align every unit to cycles before its own latest reading and bin into fixed-width blocks.
     h["rel"] = h["cycle"] - h.groupby("unit")["cycle"].transform("max")
     h = h[h["rel"] > -window]
     h["block"] = -((-h["rel"]) // block) * block  # 0 = the latest block, -5 the one before, ...
     grid = h.pivot_table(index="unit", columns="block", values="health_score").reindex(top)
     score = grid.to_numpy()
+    # Discretize block mean scores into 0 (Healthy), 1 (Abnormal), 2 (Critical) for a stepped colorscale.
     state = np.where(np.isnan(score), np.nan, np.where(score > critical, 2, np.where(score > threshold, 1, 0)))
     scale = []
     for i, color in enumerate(HEAT_COLORS):
@@ -585,6 +596,7 @@ def health_heatmap(units, history, threshold, critical, rows=20, window=60, bloc
 
 def step_unit(units, key, delta):
     """Callback for previous/next buttons: move the picker along the urgency order."""
+    # Update both the widget-specific key and shared selected_unit with wrap-around indexing.
     options = insights.add_states(units)["unit"].tolist()
     wkey = f"{key}_picker"
     current = st.session_state.get(wkey, st.session_state.get("selected_unit", options[0]))

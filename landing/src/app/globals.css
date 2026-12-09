@@ -1,3 +1,4 @@
+/* Load Tailwind CSS v4 utilities and theme support */
 @import "tailwindcss";
 
 /* ───────────────────────────────────────────────────────────────
@@ -6,6 +7,7 @@
    Every component reads from these tokens; nothing is invented ad hoc.
    ─────────────────────────────────────────────────────────────── */
 
+/* Design tokens registered with Tailwind's @theme directive */
 @theme {
   /* Surfaces: flat, never gradients */
   --color-base: #ffffff;
@@ -30,28 +32,34 @@
   --color-degrading: #9a7200;
   --color-healthy: #198038;
 
+  /* Font stacks bound to CSS variables injected by next/font in layout.tsx */
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
+  /* Shared easing curves for UI transitions and tactile button presses */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-press: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+/* Light color scheme and fixed nav height offset */
 :root {
   color-scheme: light;
   --nav-h: 64px;
 }
 
+/* Smooth anchor scrolling with top padding so fixed navbar does not cover targets */
 html {
   background: var(--color-base);
   scroll-behavior: smooth;
   scroll-padding-top: 96px;
   -webkit-text-size-adjust: 100%;
 }
+/* Respect OS reduced-motion preference by disabling smooth scroll */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
 
+/* Base document typography, OpenType stylistic features, and horizontal overflow guard */
 body {
   background: var(--color-base);
   color: var(--color-ink);
@@ -62,7 +70,7 @@ body {
   overflow-x: clip;
 }
 
-/* Browser surfaces carry the design too */
+/* Browser surfaces carry the design too: selection tint, scrollbars, focus ring, caret, and link underlines */
 ::selection { background: rgb(11 111 224 / 0.16); color: #0a0a0a; }
 * { scrollbar-color: #d4d4d8 #ffffff; scrollbar-width: thin; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -73,6 +81,7 @@ body {
 input, textarea { caret-color: var(--color-accent); }
 a { text-underline-offset: 4px; text-decoration-thickness: 1px; }
 
+/* Optical line-wrapping for headings vs body copy */
 h1, h2, h3, h4 { text-wrap: balance; }
 p, li, dd { text-wrap: pretty; }
 
@@ -83,6 +92,7 @@ p, li, dd { text-wrap: pretty; }
 .heading-4 { font-size: 1.875rem; line-height: 2.25rem; font-weight: 600; letter-spacing: -0.025em; }
 .heading-5 { font-size: 1.5rem; line-height: 2rem; font-weight: 600; letter-spacing: -0.02em; }
 .heading-6 { font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; letter-spacing: -0.015em; }
+/* Responsive heading scale steps at sm (640px) and lg (1024px) */
 @media (min-width: 640px) {
   .heading-1 { font-size: 3rem; line-height: 1; }
   .heading-2 { font-size: 2.25rem; line-height: 2.5rem; }
@@ -111,6 +121,7 @@ p, li, dd { text-wrap: pretty; }
 .caption-3 { font-size: 0.75rem; line-height: 1rem; font-weight: 600; }
 .caption-4 { font-size: 0.75rem; line-height: 1rem; font-weight: 500; }
 .caption-5 { font-size: 0.75rem; line-height: 1rem; font-weight: 400; }
+/* Tabular monospace class for aligned numeric readouts */
 .data { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 
 /* Hero heading: the one place a gradient appears, on text only */
@@ -122,10 +133,12 @@ p, li, dd { text-wrap: pretty; }
 }
 
 /* ── Layout ── */
+/* Centered 1200px page container with responsive horizontal gutters */
 .wrap { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: 16px; }
 @media (min-width: 640px) { .wrap { padding-inline: 32px; } }
 @media (min-width: 1024px) { .wrap { padding-inline: 48px; } }
 
+/* Full-viewport-height vertical rhythm for desktop landing sections */
 .section { padding-block: 96px; position: relative; }
 @media (min-width: 1024px) { .section { padding-block: 96px; min-height: 100svh; display: flex; align-items: center; } }
 .section > .wrap { width: 100%; }
@@ -133,6 +146,7 @@ p, li, dd { text-wrap: pretty; }
 .hairline { border: 1px solid var(--color-line); }
 
 /* ── Buttons ── */
+/* Base button layout, tactile active press scale, and hover arrow nudge */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 8px 12px; border-radius: 8px; white-space: nowrap;
@@ -144,6 +158,7 @@ p, li, dd { text-wrap: pretty; }
 .btn-primary { background: var(--color-accent); color: var(--color-accent-ink); }
 .btn-ghost { background: transparent; color: var(--color-ink); border: 1px solid var(--color-line-strong); }
 .btn-quiet { color: var(--color-muted); }
+/* Apply hover styles only on fine-pointer devices to avoid sticky hover on touch screens */
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover { background: #0a5fc2; }
   .btn-ghost:hover { background: var(--color-surface); border-color: #a1a1aa; }
@@ -179,7 +194,7 @@ p, li, dd { text-wrap: pretty; }
 .tw { color: rgb(10 10 10 / 0.2); transition: color 600ms var(--ease-out); }
 .tw.on { color: #0a0a0a; }
 
-/* Sensor station labels in the 3D engine */
+/* Sensor station labels in the 3D engine (positioned via Drei <Html>, revealed once assembled) */
 .station {
   display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
   padding: 4px 8px; border-radius: 6px;
@@ -193,8 +208,10 @@ p, li, dd { text-wrap: pretty; }
 .station-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--tone); box-shadow: 0 0 0 3px rgb(0 0 0 / 0.05); }
 .station-label { color: #52525b; }
 .station-value { color: var(--tone); }
+/* Hide descriptive station names on narrow mobile viewports to prevent label crowding */
 @media (max-width: 639px) { .station-label { display: none; } }
 
+/* Disable decorative pulse and card hover transitions under reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .live-dot { animation: none; }
   .zoom-img, .lift { transition: none; }
@@ -213,8 +230,9 @@ p, li, dd { text-wrap: pretty; }
 .signin-progress { transform-origin: left; animation: fill-bar 0.9s var(--ease-out) forwards; }
 @media (prefers-reduced-motion: reduce) { .demo-bar, .signin-progress { animation-duration: 0.01s; } }
 
-/* Legal pages */
+/* Legal pages: editorial typography and comfortable 68ch measure */
 .prose-legal h2 { font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; color: var(--color-ink); margin-top: 40px; }
 .prose-legal p, .prose-legal li { font-size: 1rem; line-height: 1.5rem; color: var(--color-muted); margin-top: 12px; max-width: 68ch; }
 .prose-legal ul { list-style: disc; padding-left: 20px; }
+/* Alternate offset for lower engine sensor station callouts */
 .station[data-side="down"] { transform: translate(40%, 70%); }

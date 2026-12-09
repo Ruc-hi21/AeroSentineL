@@ -3,6 +3,7 @@ import { GithubLogo } from '@phosphor-icons/react/dist/ssr';
 import { NAV, REPO_URL } from '@/lib/site';
 import { DemoButton, Logo, Reveal, SignInButton } from './ui';
 
+/** Bottom call-to-action band inviting visitors to open the live demo or sign in. */
 export function FinalCta() {
   return (
     <section aria-labelledby="cta-title" className="section border-t border-line">
@@ -27,10 +28,12 @@ export function FinalCta() {
   );
 }
 
+/** Site footer with project attribution, GitHub link, three-column navigation, and legal disclaimer. */
 export default function Footer() {
   return (
     <footer className="border-t border-line">
       <div className="wrap grid grid-cols-1 gap-12 py-16 md:grid-cols-12">
+        {/* Brand summary and external repository button */}
         <div className="md:col-span-5">
           <Logo />
           <p className="body-6 mt-4 max-w-[360px] text-muted">
@@ -40,6 +43,7 @@ export default function Footer() {
             <GithubLogo size={16} aria-hidden="true" /> Source on GitHub
           </a>
         </div>
+        {/* Navigation columns: Product anchors (excluding FAQ), Console routes, and Legal pages */}
         <nav aria-label="Footer" className="grid grid-cols-2 gap-8 md:col-span-7 md:grid-cols-3">
           <div>
             <p className="caption-3 text-faint">Product</p>
@@ -68,6 +72,7 @@ export default function Footer() {
           </div>
         </nav>
       </div>
+      {/* Copyright notice and decision-support boundary statement */}
       <div className="wrap flex flex-col gap-2 border-t border-line py-6 md:flex-row md:items-center md:justify-between">
         <p className="caption-5 text-faint">© 2026 AeroSentinel · MIT License</p>
         <p className="caption-5 max-w-[640px] text-faint">

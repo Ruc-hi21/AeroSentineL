@@ -7,23 +7,29 @@ from src.config import DATASET, MODEL_VERSION, RAW_DATA_DIR, ROOT
 from src.models.artifacts import available_subsets, model_dir
 from src.pipeline import analyze
 
+# Skip entire test module gracefully if Streamlit's testing harness is not installed.
 streamlit_testing = pytest.importorskip("streamlit.testing.v1")
 APP = str(ROOT / "app" / "streamlit_app.py")
 ADMIN_APP = str(ROOT / "app" / "admin_app.py")  # the admin console, a separate app on its own port
 TEST_FILE = RAW_DATA_DIR / f"test_{DATASET}.txt"
+# Map each supported component type to a raw test/sample file and its expected model profile.
 FILES = {"turbofan": TEST_FILE, "battery": RAW_DATA_DIR / "sample_PCOE.csv", "bearing": RAW_DATA_DIR / "test_FEMTO.csv",
          "hydraulic": RAW_DATA_DIR / "test_UCI.csv", "power": RAW_DATA_DIR / "sample_IGBT.csv"}
 PROFILE = {"turbofan": DATASET, "battery": "PCOE", "bearing": "FEMTO", "hydraulic": "UCI", "power": "IGBT"}
+# Skip UI smoke tests when default model artifacts or raw test data are absent on disk.
 pytestmark = pytest.mark.skipif(
     not (model_dir(MODEL_VERSION, DATASET) / "metadata.json").exists() or not TEST_FILE.exists(),
     reason="trained model or dataset not available",
 )
+# Public console pages vs. separate admin-only pages.
 PAGES = ["overview", "fleet_detail", "upload", "engine", "health", "rul_risk", "explainability", "twin", "export"]
 ADMIN_PAGES = ["admin_models"]
+# Only exercise components whose sample/test dataset and trained artifacts both exist locally.
 COMPONENTS = [c for c in FILES if FILES[c].exists() and PROFILE[c] in available_subsets()]
 
 
 def run_page(page, result=None, source=TEST_FILE.name, app=APP):
+    # Boot a headless Streamlit AppTest instance, optionally pre-seeding analysis state, then navigate.
     at = streamlit_testing.AppTest.from_file(app, default_timeout=60)
     if result is not None:
         at.session_state["result"] = result
@@ -34,11 +40,13 @@ def run_page(page, result=None, source=TEST_FILE.name, app=APP):
 
 @pytest.fixture(scope="module")
 def results():
+    # Run the inference pipeline once per component for reuse across all parametrized page tests.
     return {c: analyze(FILES[c], subset=PROFILE[c]) for c in COMPONENTS}
 
 
 @pytest.mark.parametrize("page", PAGES)
 def test_page_renders_before_any_upload(page):
+    # Every view must handle empty session_state cleanly without raising exceptions.
     at = run_page(page)
     assert not at.exception, at.exception
 
@@ -46,11 +54,13 @@ def test_page_renders_before_any_upload(page):
 @pytest.mark.parametrize("component", COMPONENTS)
 @pytest.mark.parametrize("page", PAGES)
 def test_page_renders_with_results(page, component, results):
+    # Cross-product test: every view renders cleanly for every component's AnalysisResult schema.
     at = run_page(page, results[component], FILES[component].name)
     assert not at.exception, at.exception
 
 
 def test_upload_sample_and_analyze():
+    # Simulate clicking a sample preset on Ingest data, triggering analysis, and inspecting Fleet detail.
     at = run_page("upload")
     next(b for b in at.button if b.label == "Use this sample").click().run()
     run = next(b for b in at.button if "Run analysis" in b.label)
@@ -71,6 +81,7 @@ def test_empty_page_points_to_ingest_only():
 
 
 def test_engine_page_steps_through_units(results):
+    # Clicking "Next" on the unit detail view must advance selected_unit to another unit ID.
     at = run_page("engine", results["turbofan"])
     first = at.session_state["selected_unit"]
     next(b for b in at.button if b.label == "Next").click().run()
@@ -83,9 +94,11 @@ def test_samples_are_one_unit_each_and_recognised():
     import io
 
     from app.components import SAMPLE_INFO, SAMPLES
+    # Ensure both healthy and failing sample states are represented in the catalog.
     assert {i["state"] for i in SAMPLE_INFO.values()} == {"failing", "healthy"}
     for key, path in SAMPLES.items():
         assert path.exists(), path
+        # Passing raw bytes with only filename (no component/subset hint) exercises automatic routing.
         result = analyze(io.BytesIO(path.read_bytes()), name=path.name)
         assert result.status == "COMPLETED", (key, result.error)
         assert result.subset == SAMPLE_INFO[key]["profile"], key
@@ -94,6 +107,7 @@ def test_samples_are_one_unit_each_and_recognised():
 
 @pytest.mark.parametrize("page", ADMIN_PAGES)
 def test_admin_page_renders_before_any_upload(page):
+    # Verify the standalone admin console renders with no loaded analysis result.
     at = run_page(page, app=ADMIN_APP)
     assert not at.exception, at.exception
 
@@ -101,6 +115,7 @@ def test_admin_page_renders_before_any_upload(page):
 @pytest.mark.parametrize("component", COMPONENTS)
 @pytest.mark.parametrize("page", ADMIN_PAGES)
 def test_admin_page_renders_with_results(page, component, results):
+    # Verify the admin console renders when results from any component are in session_state.
     at = run_page(page, results[component], FILES[component].name, app=ADMIN_APP)
     assert not at.exception, at.exception
 

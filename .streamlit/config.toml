@@ -1,8 +1,10 @@
+# Streamlit server settings for running the AeroSentineL console locally or in deployment.
 [server]
 port = 8501  # one fixed port: if it is taken, Streamlit stops with an error instead of moving to 8502, 8503, ...
 maxUploadSize = 4096  # MB (4 GB): large logs are fine, but an upload is held in memory while it is read
 enableStaticServing = true  # serves app/static (self-hosted IBM Plex fonts)
 
+# Disable Streamlit telemetry prompts on first launch.
 [browser]
 gatherUsageStats = false
 
@@ -28,6 +30,7 @@ headingFontWeights = [600, 600, 600, 600, 600, 600]
 headingFontSizes = ["1.43rem", "1.14rem", "1rem", "0.93rem", "0.86rem", "0.86rem"]
 metricValueFontSize = "1.7rem"
 metricValueFontWeight = 500
+# Semantic status palette shared across charts, tables, and KPI badges.
 greenColor = "#42be65"
 yellowColor = "#f1c21b"
 orangeColor = "#ff832b"
@@ -36,6 +39,7 @@ blueColor = "#3fa2ff"
 grayColor = "#8d8d8d"
 codeBackgroundColor = "#16191d"
 
+# Self-hosted IBM Plex Sans and IBM Plex Mono font weights served via app/static/fonts.
 [[theme.fontFaces]]
 family = "IBM Plex Sans"
 url = "app/static/fonts/ibm-plex-sans-latin-400-normal.woff2"

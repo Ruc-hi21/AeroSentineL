@@ -37,12 +37,15 @@ _PROFILE = [  # (raw sensor, key, code, name, unit, decimals, module)
     ("FS1", "fs1", "FS1", "Main flow", "l/min", 2, "pump"),
 ]
 
+# Component specification for the ZeMA hydraulic test rig:
+# 17 per-cycle mean sensors + 12 ten-second windowed features (PS2, FS1), predicting condition margin (%).
 HYDRAULIC = ComponentSpec(
     key="hydraulic", name="Hydraulic system", unit_title="Session", unit_plural="sessions",
     id_column="session", time_column="cycle", time_title="Load cycle", life_unit="%",
     settings=(), setting_labels=(), setting_scale=(), reference_settings=(),
     channels=(
         *(Channel(k, c, n, d, u, dec, m) for k, c, n, d, u, dec, m in _SENSORS),
+        # Add 6 within-cycle 10 s sub-window means for PS2 and FS1 to capture transient switching dynamics.
         *(Channel(f"{key}_w{i}", f"{code}.{i + 1}", f"{name}, {10 * i}-{10 * i + 10} s",
                   f"{name} averaged over seconds {10 * i} to {10 * i + 10} of the load cycle", unit, dec, mod)
           for _, key, code, name, unit, dec, mod in _PROFILE for i in range(WINDOWS)),
@@ -59,6 +62,7 @@ HYDRAULIC = ComponentSpec(
              "noun": "hydraulic system"},
     data_note="ZeMA hydraulic test rig, UCI Machine Learning Repository dataset 447 (Helwig, Pignanelli, Schütze 2015)",
     target="margin", rul_short="Margin", rul_long="Remaining condition margin", group="block",
+    # Direct per-subsystem condition classifiers trained alongside the overall condition margin regressor.
     diagnosis=(
         Diagnosis("cooler", "Cooler", "cooler", ((100, "Full efficiency", 0), (20, "Reduced efficiency", 2),
                                                   (3, "Close to total failure", 3))),
@@ -74,5 +78,6 @@ HYDRAULIC = ComponentSpec(
 
 def margin(cooler, valve, pump):
     """Remaining condition margin (%) of the weakest assessed part, 100 = all parts as new."""
+    # Scale each subsystem label linearly to [0, 1] health and take the bottleneck minimum.
     parts = ((cooler - 3) / 97, (valve - 73) / 27, (2 - pump) / 2)
     return 100 * min(max(0.0, min(1.0, p)) for p in parts)

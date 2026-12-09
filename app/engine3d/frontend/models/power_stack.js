@@ -17,6 +17,7 @@ const capTex = () => canvasTexture(256, 256, (g, w, h) => {
   g.font = '400 24px "IBM Plex Mono", monospace'; g.fillText('450 uF', 60, 130); g.fillText('900 V DC', 52, 170);
 });
 
+// Builds the surrounding 3-phase inverter (phases V/W, DC busbars, capacitor bank, Hall sensors, cooling fan & airflow).
 export function stackContext(root, sinkLayer, M0) {
   const gsap = window.gsap;
   const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -110,6 +111,7 @@ export function stackContext(root, sinkLayer, M0) {
     pwm,
     materials: [M.frame, M.lid, M.copper, M.insul, M.cap, M.capTop, M.bracket, M.sensor, M.block, M.fanFrame, M.blade, ...acBars],
     setHeat(h) { heat = h; fanRate = 1 + h * 1.2; },
+    // Animates 3-phase AC bar/LED PWM glow, DC-link capacitor ripple, cooling fan rotation, and fin-channel airflow particles.
     tick(dt, explode, reduced) {
       const k = 1 - explode;
       acBars.forEach((m, i) => { const v = [pwm.u, pwm.v, pwm.w][i] * k; m.emissive.setRGB(0.25 * v, 0.6 * v, 1.0 * v); m.emissiveIntensity = 0.9; });

@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import LegalShell from '@/components/LegalShell';
 
+// Page-specific metadata for the /privacy route
 export const metadata: Metadata = { title: 'Privacy | AeroSentinel', description: 'How AeroSentinel handles your information.' };
 
+/** Static Privacy Notice page wrapped in the shared LegalShell layout. */
 export default function Privacy() {
   return (
     <LegalShell title="Privacy notice" updated="13 November 2026">

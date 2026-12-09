@@ -13,11 +13,13 @@ from app import insights
 from app.theme import BAND_COLORS, BAND_TEXT, STATES
 
 mimetypes.add_type("text/javascript", ".js")  # the Windows registry can map .js to text/plain
+# Declare the GSAP-animated instrument panel custom component backed by ./frontend.
 _component = components.declare_component("aerosentinel_instruments", path=str(Path(__file__).parent / "frontend"))
 
 
 def status_payload(row, drift=None):
     """Everything the engine status panel shows, derived from one unit row."""
+    # Derive high-level state, confidence, and top recommended action via app.insights.
     spec = insights.spec_of(row)
     state = insights.engine_state(row)
     conf = insights.confidence(row)
@@ -51,9 +53,11 @@ def status_payload(row, drift=None):
 
 
 def engine_status(payload, key=None, height=214):
+    """Render the GSAP engine status readout panel."""
     return _component(kind="engine_status", data=payload, height=height, key=key, default=None)
 
 
+# Colour and title mappings for the component schematic strip.
 DRIFT_STATUS_COLORS = {"Critical": STATES["CRITICAL"]["color"], "Warning": STATES["WARNING"]["color"],
                        "Elevated": STATES["DEGRADING"]["color"]}
 SCHEMATIC_TITLES = {"turbofan": "Gas path, inlet to exhaust", "battery": "Cell cross-section, negative to positive",
@@ -64,6 +68,7 @@ SCHEMATIC_TITLES = {"turbofan": "Gas path, inlet to exhaust", "battery": "Cell c
 
 def condition_text(spec, last):
     """The operating condition of a reading in engineering units."""
+    # Components without configurable settings report their fixed testbed operating regime.
     if not spec.settings:
         return {"hydraulic": "constant 60 s load cycle", "power": "square gate drive, package held above rating"}.get(spec.key, "")
     if spec.key == "turbofan":
@@ -78,6 +83,7 @@ def gas_path_payload(row, drift, unit_history, profile=None):
     spec = insights.spec_of(row)
     names = dict(spec.modules)
     modules = []
+    # Aggregate sensor drift per physical module; drift is pre-sorted so index 0 is the worst sensor.
     for key, name in spec.modules:
         part = drift[drift["module"] == names[key]] if len(drift) else drift
         worst = part.iloc[0] if len(part) else None  # drift is sorted, strongest first
@@ -97,6 +103,7 @@ def gas_path_payload(row, drift, unit_history, profile=None):
             m["status"] = sev_status.get(p["severity"], "Nominal")
             m["color"] = DRIFT_STATUS_COLORS.get(m["status"]) if m["status"] else None
             m["sensors"] = [{"code": p["label"], "drift": 0.0, "status": m["status"] or "Nominal"}] + m["sensors"]
+    # Format the latest reading's operating condition and whether it fell within the training envelope.
     last = unit_history.iloc[-1]
     condition = None
     if spec.settings and set(spec.settings) <= set(unit_history.columns):
@@ -109,4 +116,5 @@ def gas_path_payload(row, drift, unit_history, profile=None):
 
 
 def gas_path(payload, key=None, height=300):
+    """Render the GSAP component schematic strip."""
     return _component(kind="gas_path", data=payload, height=height, key=key, default=None)

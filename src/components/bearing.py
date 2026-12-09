@@ -19,8 +19,10 @@ _FEATURES = [  # suffix, code, name, description, unit, decimals, module
     ("band4", "B4", "6-12.8 kHz", "Vibration RMS, 6 to 12.8 kHz band", "g", 3, "races"),
     ("centroid_khz", "fc", "Spectral centroid", "Spectral centroid", "kHz", 2, "rolling"),
 ]
+# Expand each vibration feature across horizontal ('h') and vertical ('v') axes (20 channels total).
 _AXES = (("h", "horizontal", "h"), ("v", "vertical", "v"))
 
+# Component specification for the FEMTO-ST PRONOSTIA gearbox support bearings.
 BEARING = ComponentSpec(
     key="bearing", name="Engine gearbox", unit_title="Gearbox", unit_plural="gearboxes",
     id_column="bearing", time_column="minute", time_title="Minute", life_unit="minutes",

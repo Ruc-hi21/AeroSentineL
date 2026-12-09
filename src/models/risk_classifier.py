@@ -33,13 +33,16 @@ def rul_band_proba(rul, sigma=RISK_BLEND_SIGMA, limits=None):
     # Upper RUL edge of each band, most lenient first; +0.5 because RUL is counted in whole cycles.
     edges = np.array([np.inf] + [limits[b] + 0.5 for b in RISK_BANDS[1:]] + [-np.inf])
     cdf = norm.cdf((edges[None, :] - np.asarray(rul, dtype=float)[:, None]) / sigma)
+    # Probability mass inside each interval [lower_edge, upper_edge]
     return cdf[:, :-1] - cdf[:, 1:]
 
 
 class FailureRiskClassifier:
+    """Four-band XGBoost risk classifier optionally calibrated with a Gaussian-smoothed RUL regressor."""
+
     def __init__(self, params=None, blend=0.0, sigma=RISK_BLEND_SIGMA, limits=None, cap=RUL_CAP):
         self.params = params or {}
-        self.blend = blend
+        self.blend = blend  # interpolation weight: 0 = classifier only, 1 = regressor-implied bands only
         self.sigma = sigma
         self.limits = limits or RISK_LIMITS  # band limits of the component, in its life units
         self.cap = cap
@@ -61,6 +64,7 @@ class FailureRiskClassifier:
         """Returns class probability matrix (n_samples, 4)."""
         proba = self.model.predict_proba(X)
         if self.blend and self.rul_model is not None:
+            # Use getattr fallbacks so older pickled instances without cap/limits still load cleanly
             rul = np.clip(self.rul_model.predict(X), 0, getattr(self, "cap", RUL_CAP))
             proba = (1 - self.blend) * proba + self.blend * rul_band_proba(rul, self.sigma, getattr(self, "limits", None))
         return proba

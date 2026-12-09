@@ -16,6 +16,7 @@ from src.config import RISK_BANDS
 
 
 def regression_metrics(y_true, y_pred):
+    """Compute RMSE, MAE, and R2 rounded to 3 decimal places."""
     return {
         "rmse": round(float(root_mean_squared_error(y_true, y_pred)), 3),  # primary metric
         "mae": round(float(mean_absolute_error(y_true, y_pred)), 3),
@@ -30,8 +31,9 @@ def interval_coverage(y_true, low, high):
 
 
 def classification_metrics(y_true, proba):
+    """Compute overall accuracy, macro F1, per-band precision/recall/F1/ROC-AUC, and confusion matrix."""
     y_true = np.asarray(y_true)
-    labels = list(range(len(RISK_BANDS)))
+    labels = list(range(len(RISK_BANDS)))  # fixed 0..3 label order so missing classes stay aligned
     y_pred = proba.argmax(axis=1)
     precision, recall, f1, support = precision_recall_fscore_support(
         y_true, y_pred, labels=labels, zero_division=0

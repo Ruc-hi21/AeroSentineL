@@ -71,6 +71,7 @@ DEFAULT_RISK_PARAMS = {"n_estimators": 700, "max_depth": 5, "learning_rate": 0.0
 
 
 def load_labeled(profile):
+    # Load training data for a profile, validate/clean, derive channels, and attach capped RUL or target.
     spec = spec_of_profile(profile)
     raw = load_train(profile)
     validate_dataset(raw, spec.channel_keys)
@@ -93,6 +94,7 @@ def split_groups(df, spec):
     """80/20 split by unit, or by group for components that define one."""
     if not spec.group:
         return split_by_unit(df)
+    # Sample ~20% of distinct groups into validation so related sessions stay in the same split.
     groups = np.sort(df[spec.group].unique())
     rng = np.random.default_rng(SEED)
     val = rng.choice(groups, size=max(1, round(len(groups) * 0.2)), replace=False)
@@ -109,6 +111,7 @@ def fit_conditions(df, profile):
 
 
 def prepare_split(df, profile):
+    # Perform train/val split, fit condition normalizer, select monotonic/informative sensors, and fit health analyzer.
     spec = spec_of_profile(profile)
     train, val = split_groups(df, spec)
     conditions = fit_conditions(train, profile)  # learned on training units only
@@ -124,12 +127,14 @@ def cross_validate(X, y, groups, rul_params, risk_params, spec):
     b = rul_to_band(y, limits)
     oof_rul, oof_clf = np.zeros(len(X)), np.zeros((len(X), len(RISK_BANDS)))
     folds = min(REPORT_CV_FOLDS, len(np.unique(groups)))
+    # Collect out-of-fold RUL predictions and classifier probabilities per GroupKFold split.
     for fold, (tr, te) in enumerate(GroupKFold(n_splits=folds).split(X, y, groups)):
         reg = XGBRegressor(**BASE_PARAMS, **rul_params).fit(X.iloc[tr], y[tr])
         oof_rul[te] = np.clip(reg.predict(X.iloc[te]), 0, cap)
         clf = FailureRiskClassifier(risk_params, limits=limits, cap=cap).fit(X.iloc[tr], b[tr])
         oof_clf[te] = _full_proba(clf, X.iloc[te])
         log.info("CV fold %d/%d done", fold + 1, folds)
+    # Sweep RISK_BLEND_GRID to pick the blend weight alpha maximizing out-of-fold risk-band accuracy.
     blended = {a: (1 - a) * oof_clf + a * rul_band_proba(oof_rul, limits=limits) for a in RISK_BLEND_GRID}
     scores = {a: round(float(accuracy_score(b, p.argmax(axis=1))), 4) for a, p in blended.items()}
     blend = max(scores, key=scores.get)
@@ -153,6 +158,7 @@ def _full_proba(model, X):
 
 
 def train_rul(X_train, y_train, X_val, y_val, params, cv_rmse, spec):
+    # Train linear and Random Forest RUL baselines, then fit the quantile-capable XGBoost RULRegressor.
     baselines = {
         "linear_regression": make_pipeline(StandardScaler(), LinearRegression()),
         "random_forest": RandomForestRegressor(n_estimators=100, min_samples_leaf=5,
@@ -174,6 +180,7 @@ def train_rul(X_train, y_train, X_val, y_val, params, cv_rmse, spec):
 
 
 def train_risk(X_train, b_train, X_val, b_val, params, rul, cv, spec):
+    # Train Logistic Regression, Random Forest, classifier-only XGBoost, and RUL-blended FailureRiskClassifier.
     baselines = {
         "logistic_regression": make_pipeline(
             StandardScaler(), LogisticRegression(max_iter=3000, class_weight="balanced")),
@@ -192,6 +199,7 @@ def train_risk(X_train, b_train, X_val, b_val, params, rul, cv, spec):
     m = classification_metrics(b_val, _full_proba(classifier_only, X_val))
     results["baselines"]["xgboost_classifier_only"] = {"accuracy": m["accuracy"], "macro_f1": m["macro_f1"]}
 
+    # Final risk model blends classifier probabilities with RUL-derived band probabilities using CV-selected blend.
     model = FailureRiskClassifier(params, blend=cv["blend"], **kw).fit(X_train, b_train, rul_model=rul.model)
     results["xgboost"] = {**classification_metrics(b_val, _full_proba(model, X_val)),
                           "cv_accuracy": cv["cv_accuracy"], "cv_macro_f1": cv["cv_macro_f1"],

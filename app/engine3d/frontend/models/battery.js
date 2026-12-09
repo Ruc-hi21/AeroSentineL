@@ -81,6 +81,7 @@ function wrapTexture() {
   });
 }
 
+// Assembles the sectioned 18650 cell, current-trace & Li-ion particle systems, and enclosing 3-cell module context.
 export function build() {
   const M = {
     can: physical(0x8a929c, 0.32, 0.95, { emissive: 0x000000, side: T.DoubleSide, clearcoat: 0.2 }),
@@ -182,6 +183,7 @@ export function build() {
     view: { target: [0.1, 0.1, -1.6], dir: [0.6, 0.42, 1], twin: [4.6, 2.6], hero: [5.4, 3.0], min: 7 },
     groundY: -1.66,
     labels: { stack: [-0.3, -1.75, 0], terminal: [3.5, -1.75, 0], can: [0, 1.75, 0] },
+    // Tints stack/interface/electrolyte by module drift, warms the steel can with temp_max_c, and scales ion speed with capacity loss.
     apply({ modLevel, z, levels }) {
       const tint = (mats, mod, strength) => {
         const lv = modLevel[mod];
@@ -200,6 +202,7 @@ export function build() {
       M.electrolyte.color.set(elv < 0 ? 0x3fa2ff : levels[elv].color);
       rate = 0.12 + 0.12 * Math.max(0, Math.min(1, -(z.capacity_ah || 0) / 4));
     },
+    // Advances module context, tab current-trace particles, and cut-face Li-ion shuttling across separators.
     tick(dt, tsec, { reduced, explode }) {
       mod.tick(dt, explode);
       flowMat.opacity = 0.6 * (1 - explode);

@@ -9,6 +9,7 @@ import { SectionHead } from './ui';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
+// Three-step ingestion-to-decision workflow data
 const STEPS = [
   {
     icon: FileArrowUp,
@@ -30,9 +31,11 @@ const STEPS = [
   },
 ];
 
+/** Three-step pipeline section with an animated track rail and confidence-gating branch callout. */
 export default function HowItWorks() {
   const root = useRef<HTMLDivElement>(null);
 
+  // Scroll-triggered sequence: draw track line, stagger step cards, then reveal the <80% confidence branch
   useGSAP(
     () => {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -72,6 +75,7 @@ export default function HowItWorks() {
                   <p className="body-6 mt-3 max-w-[340px] text-muted">{s.d}</p>
                   <span className="caption-4 mt-4 inline-block rounded-md border border-line bg-base px-2 py-1 text-muted">{s.tag}</span>
 
+                  {/* Safety gate callout under Step 2 for files below the 80% recognition threshold */}
                   {i === 1 && (
                     <div className="branch mt-6 flex max-w-[340px] items-start gap-3 rounded-xl border border-line bg-surface p-4">
                       <HandPalm size={20} className="mt-0.5 shrink-0 text-degrading" aria-hidden="true" />

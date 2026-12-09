@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowUpRight } from '@phosphor-icons/react';
 import { Reveal, SectionHead } from './ui';
 
+// Supported aircraft subsystems; the first item (`big: true`) spans two columns/rows as the featured card
 const ITEMS = [
   {
     img: '/brand/turbofan.webp',
@@ -38,6 +39,7 @@ const ITEMS = [
   },
 ];
 
+/** Bento grid showcasing the five component models supported by the AeroSentinel console. */
 export default function Components() {
   return (
     <section id="components" aria-labelledby="components-title" className="section border-t border-line">
@@ -47,6 +49,7 @@ export default function Components() {
           console routes every file to the right model by itself.
         </SectionHead>
 
+        {/* Responsive 1 / 2 / 4-column bento grid with staggered Reveal delays */}
         <ul className="mt-16 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:grid-rows-2">
           {ITEMS.map((it, i) => (
             <Reveal
@@ -59,6 +62,7 @@ export default function Components() {
                 href="/demo/"
                 className="lift group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface"
               >
+                {/* Component render image; zooms smoothly on card hover */}
                 <div className={`relative overflow-hidden bg-[#0e1013] ${it.big ? 'aspect-[16/10] lg:aspect-auto lg:flex-1' : 'aspect-[16/10]'}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img

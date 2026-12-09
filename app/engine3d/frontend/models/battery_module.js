@@ -43,6 +43,7 @@ function holderPlate(mat, x, thick) {
   const m = new T.Mesh(geo, mat); m.position.x = x + thick / 2; return m;
 }
 
+// Builds the 3S1P module enclosure (2 companion cells, holders, cooling plate, BMS PCB, HV harness) around the sectioned cell.
 export function moduleContext(root, mods, Mcell) {
   const gsap = window.gsap;
   const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -142,6 +143,7 @@ export function moduleContext(root, mods, Mcell) {
   return {
     materials: Object.values(M),
     setHeat(h) { heat = h; },
+    // Updates nickel/HV discharge pulse glow and circulates cold-to-warm coolant particles through inlet/outlet hoses.
     tick(dt, explode) {
       const k = pulse.k * (1 - explode);
       M.nickel.emissive.setRGB(0.25 * k, 0.6 * k, 1.0 * k); M.nickel.emissiveIntensity = 0.9;

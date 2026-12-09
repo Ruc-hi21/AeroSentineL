@@ -7,10 +7,12 @@ the gate and current readings show the drive and the load the device still carri
 
 from src.components.base import Channel, ComponentSpec, Profile
 
+# Component specification for NASA PCoE IGBT power-electronics thermal overstress ageing data.
 POWER = ComponentSpec(
     key="power", name="Power electronics", unit_title="Device", unit_plural="devices",
     id_column="device", time_column="minute", time_title="Minute", life_unit="minutes",
     settings=(), setting_labels=(), setting_scale=(), reference_settings=(),
+    # 7 per-minute switching and thermal channels grouped across gate, die, bond-wire, and thermal modules.
     channels=(
         Channel("vce_on", "VCE(on)", "On-state voltage", "Collector-emitter voltage while switched on", "V", 3, "bond"),
         Channel("r_on", "Ron", "On-resistance", "On-state voltage over collector current", "ohm", 3, "bond"),
@@ -24,6 +26,7 @@ POWER = ComponentSpec(
              ("thermal", "Package and heat sink")),
     profiles={"IGBT": Profile("IGBT", "IRG4BC30K IGBTs aged by thermal overstress with a square gate signal", 1,
                               ("latch-up after thermal overstress",), 3, 1)},
+    # Short accelerated-ageing horizon capped at 40 minutes with 3-minute initial healthy baseline.
     rul_cap=40, risk_limits={"FAILURE_LIKELY": 5, "HIGH_RISK": 10, "AT_RISK": 20},
     min_history=3, baseline_cycles=3, unit_prefix="D", unit_digits=2,
     actions={"remove": "Replace the switch before minute {cycle}",

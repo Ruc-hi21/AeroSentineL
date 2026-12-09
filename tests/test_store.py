@@ -7,18 +7,21 @@ from src.data.loader import read_sensor_file
 from src.pipeline import analyze
 from src.store import HistoryStore
 
+# Representative sample files covering turbofan, battery, and power electronics components.
 PIECES = [("FD001_engine_089_healthy.txt", "turbofan"), ("PCOE_cell_006_healthy.csv", "battery"),
           ("IGBT_device_003_healthy.csv", "power")]
 
 
 @pytest.fixture
 def store(tmp_path):
+    # Create an isolated SQLite HistoryStore per test and close SQLAlchemy connections on teardown.
     s = HistoryStore(f"sqlite:///{tmp_path / 'history.db'}")
     yield s
     s.engine.dispose()
 
 
 def _split(name):
+    # Split a single-unit sample log at the 60th percentile cycle into (full, prefix, suffix).
     df = read_sensor_file(SAMPLES_DIR / name)
     age = df.columns[1]
     cut = df[age].quantile(0.6)
@@ -27,6 +30,7 @@ def _split(name):
 
 @pytest.mark.parametrize("name,component", PIECES)
 def test_joined_piece_scores_like_the_full_log(store, name, component):
+    # Upload first 60%, then remaining 40%; store must stitch cycles so predictions match full-log inference.
     full_df, first, second = _split(name)
     full = analyze(full_df, name=name, component=component)
     analyze(first, name=name, component=component, store=store)
@@ -39,6 +43,7 @@ def test_joined_piece_scores_like_the_full_log(store, name, component):
 
 
 def test_full_reupload_replaces_instead_of_doubling(store):
+    # Re-uploading an identical full log updates stored rows idempotently while appending a second forecast entry.
     name = PIECES[0][0]
     full_df, _, _ = _split(name)
     for _ in range(2):
@@ -49,6 +54,7 @@ def test_full_reupload_replaces_instead_of_doubling(store):
 
 
 def test_units_of_other_fleets_stay_apart(store):
+    # Logs from different profile/subset namespaces (FD001 vs FD003) must never merge even with same unit ID.
     full_df, first, second = _split(PIECES[0][0])
     analyze(first, name="FD001_x.txt", component="turbofan", store=store)
     r = analyze(second, name="FD003_x.txt", component="turbofan", store=store)
@@ -56,5 +62,6 @@ def test_units_of_other_fleets_stay_apart(store):
 
 
 def test_without_a_store_nothing_is_recorded():
+    # Omitting store leaves result.records as None (stateless analysis mode).
     full_df, _, _ = _split(PIECES[0][0])
     assert analyze(full_df, name=PIECES[0][0], component="turbofan").records is None

@@ -50,6 +50,7 @@ def life(n, spec):
     unit = spec.life_unit
     if unit == "%":
         return f"{n}%"
+    # Singularize plural unit labels like "cycles" -> "cycle" when n == 1.
     return f"{n} {unit[:-1]}" if n == 1 else f"{n} {unit}"
 
 
@@ -57,6 +58,7 @@ def parts(row):
     """Predicted condition of each labelled part (hydraulic): [{key, name, module, value, label, severity, p}]."""
     spec = spec_of(row)
     out = []
+    # Match each component diagnosis definition against the `diag_<key>` prediction columns.
     for d in spec.diagnosis:
         if f"diag_{d.key}" not in row or pd.isna(row[f"diag_{d.key}"]):
             continue
@@ -68,6 +70,7 @@ def parts(row):
 
 
 def worst_part(row):
+    # Return the highest-severity degraded part, or None when all diagnosed parts are nominal.
     found = sorted(parts(row), key=lambda p: -p["severity"])
     return found[0] if found and found[0]["severity"] > 0 else None
 
@@ -79,6 +82,7 @@ def module_of(sensor):
 
 
 def _has(row, key):
+    # Check presence and non-nullness while safely handling list-valued fields like rul_factors.
     if key not in row:
         return False
     value = row[key]
@@ -86,6 +90,7 @@ def _has(row, key):
 
 
 def short_history(row):
+    # Detect the backend flag emitted when a unit has fewer cycles than spec.min_history.
     return any(r.startswith("short history") for r in row["review_reasons"])
 
 
@@ -107,6 +112,7 @@ def engine_state(row):
     """
     spec = spec_of(row)
     band = row.get("risk_band")
+    # Fall back to thresholding predicted_rul against spec.risk_limits when the risk classifier did not run.
     if not isinstance(band, str):
         if not _has(row, "predicted_rul"):
             return "INSUFFICIENT"
@@ -117,6 +123,7 @@ def engine_state(row):
         return state
     if short_history(row):
         return "INSUFFICIENT"
+    # Elevate an otherwise normal risk band to DEGRADING when the anomaly/health score is abnormal.
     if state == "HEALTHY" and row["health_condition"] == "abnormal":
         return "DEGRADING"
     return state
@@ -131,6 +138,7 @@ def add_states(units):
 
 
 def state_counts(units):
+    # Count units per state in fixed STATE_ORDER for distribution bars and summaries.
     states = units["state"] if "state" in units else units.apply(engine_state, axis=1)
     return {s: int((states == s).sum()) for s in STATE_ORDER}
 
@@ -140,6 +148,7 @@ def confidence(row):
     spec = spec_of(row)
     p = row.get("risk_probability")
     p = float(p) if p is not None and not pd.isna(p) else None
+    # Exclude "high risk" from data-quality flags so it does not artificially lower confidence.
     reasons = [r for r in row["review_reasons"] if r != "high risk"]
     if p is None:
         level = "Unknown"
@@ -182,6 +191,7 @@ def failure_outlook(row):
     if not all(_has(row, c) for c in BAND_P):
         return []
     out, p = [], 0.0
+    # Accumulate band probabilities from shortest horizon (FAILURE_LIKELY) outward to AT_RISK.
     for band in reversed(RISK_BANDS[1:]):  # FAILURE_LIKELY, HIGH_RISK, AT_RISK
         p += float(row[f"p_{band.lower()}"])
         out.append({"band": band, "limit": spec.risk_limits[band], "p": min(p, 1.0)})
@@ -191,6 +201,7 @@ def failure_outlook(row):
 def _rul_cdf(row):
     """P(RUL <= n) from the point estimate and its 80% range: a normal split at the estimate."""
     point, low, high = (float(row[k]) for k in ("predicted_rul", "rul_low", "rul_high"))
+    # Convert the asymmetric 80% interval half-widths into lower/upper standard deviations using Z80.
     below, above = max((point - low) / Z80, 1.0), max((high - point) / Z80, 1.0)  # at least one life unit
     return lambda n: float(norm.cdf((n - point) / (below if n <= point else above)))
 
@@ -214,6 +225,7 @@ def failure_chance(row, n):
     edges = [0.0, *(o["limit"] + 0.5 for o in outlook)]
     below = [0.0, *(o["p"] for o in outlook)]
     cdf = _rul_cdf(row) if _has(row, "predicted_rul") and _has(row, "rul_low") else None
+    # Locate the band interval [a, b] containing x and interpolate within it using the split-normal CDF (or linearly).
     k = next(i for i in range(len(edges) - 1) if x <= edges[i + 1])
     a, b = edges[k], edges[k + 1]
     share = (x - a) / (b - a)
@@ -265,6 +277,7 @@ def state_reason(row, state):
     what = spec.rul_short if spec.rul_short != "RUL" else "RUL"
     if rul is None:
         return f"Risk band {row['risk_band'].replace('_', ' ').lower()}; {what} prediction unavailable."
+    # Append the worst diagnosed subsystem (e.g. hydraulic valve/cooler) when present.
     part = worst_part(row)
     tail = f" {part['name']}: {part['label'].lower()}." if part else ""
     if state == "CRITICAL":
@@ -284,11 +297,13 @@ def sensor_drift(unit_history, health):
     Uses HealthAnalyzer.sensor_deviation exactly as the backend defines it (read-only).
     """
     hist = unit_history.sort_values("cycle")
+    # Smooth directed z-scores over DRIFT_SMOOTHING cycles to match the 3D scene and avoid single-cycle spikes.
     z = health.sensor_deviation(hist).rolling(DRIFT_SMOOTHING, min_periods=1).mean()
     rows = []
     for s in health.sensors:
         series = z[s]
         recent = series.tail(20).to_numpy()
+        # Fit a linear slope over the latest 20 cycles to measure how quickly drift is rising.
         slope = float(np.polyfit(np.arange(len(recent)), recent, 1)[0]) if len(recent) > 2 else 0.0
         now = float(series.iloc[-1])
         rows.append({
@@ -317,6 +332,7 @@ def recommendations(row, state, drift=None):
     target = (part["name"] if part else module or noun).lower()  # the part to act on
     fill = dict(module=target, life=life(row["rul_low"], spec) if has_rul else "", cycle=0)
 
+    # Primary action driven by the unit's overall condition state and component action templates.
     if state == "CRITICAL" and has_rul:
         fill["cycle"] = cycle + round(row["rul_low"])
         why = (f"{part['name']} condition: {part['label'].lower()} ({part['p']:.0%} confidence)." if part else
@@ -336,9 +352,11 @@ def recommendations(row, state, drift=None):
         out.append({"action": f"Collect at least {life(spec.min_history, spec)} before acting on this {noun}",
                     "why": "Rolling features are incomplete, so RUL and risk are provisional."})
 
+    # Secondary inspection action targeting the physical module with the strongest sensor drift.
     if module and state in ("CRITICAL", "WARNING", "DEGRADING"):
         out.append({"action": say["inspect"].format(**{**fill, "module": module if spec.key == "turbofan" else module.lower()}),
                     "why": f"{codes} drifting beyond 2.4 sigma from the healthy baseline."})
+    # Append data-quality and model-agreement review steps whenever flags are present.
     flags = confidence(row)["flags"]
     if "RUL and risk band disagree" in flags:
         out.append({"action": "Route to engineering review: models disagree",

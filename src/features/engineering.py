@@ -9,10 +9,11 @@ import pandas as pd
 
 from src.config import BASELINE_CYCLES_PER_UNIT, DRIFT_SMOOTHING, EWM_ALPHAS, ROLLING_WINDOWS, SLOPE_WINDOWS
 
-SEP = "__"
+SEP = "__"  # delimiter separating source sensor/channel name from statistic suffix
 
 
 def feature_names(sensors):
+    """Return ordered list of engineered feature column names for the given sensor list."""
     names = ["cycle"] + list(sensors)
     for s in sensors:
         names += [f"{s}{SEP}mean{w}" for w in ROLLING_WINDOWS]
@@ -31,6 +32,7 @@ def _flat(per_group):
 def _slopes(df, sensors, unit):
     """Least-squares slope of each sensor against cycle over the last w cycles of its unit."""
     x = df["cycle"].astype(float)
+    # Precompute cross-products (x*y) and squared cycle (x^2) so all window slopes compute via rolling means
     aux = pd.concat([df[sensors], df[sensors].mul(x, axis=0).add_suffix("_xy")], axis=1).assign(_x=x, _xx=x * x)
     grouped = aux.groupby(unit, sort=False)
     frames = []
@@ -39,6 +41,7 @@ def _slopes(df, sensors, unit):
         var = (m["_xx"] - m["_x"] ** 2).to_numpy()
         cov = m[[f"{s}_xy" for s in sensors]].to_numpy() - m[sensors].to_numpy() * m["_x"].to_numpy()[:, None]
         with np.errstate(divide="ignore", invalid="ignore"):
+            # Guard zero/tiny cycle variance (e.g. 1-row window or duplicate cycles) with 0.0 slope
             slope = np.where(var[:, None] > 1e-9, cov / var[:, None], 0.0)
         frames.append(pd.DataFrame(slope, index=m.index, columns=[f"{s}{SEP}slope{w}" for s in sensors]))
     return frames
@@ -60,6 +63,7 @@ def build_features(df, sensors):
     frames += _slopes(df, sensors, unit)
 
     # Drift from the unit's own early life: removes engine-to-engine manufacturing offsets.
+    # Freeze the expanding mean after BASELINE_CYCLES_PER_UNIT rows and forward-fill per unit.
     early = _flat(grouped.expanding().mean())
     early[grouped.cumcount().reindex(early.index).to_numpy() >= BASELINE_CYCLES_PER_UNIT] = np.nan
     baseline = early.groupby(unit.reindex(early.index)).ffill()
@@ -84,6 +88,7 @@ def derive_channels(df, spec):
     """Add a component's derived channels. Battery: state of health against the cell's first discharges."""
     if spec.key == "battery" and "capacity_ah" in df:
         df = df.copy()
+        # Use median of each cell's first 3 discharges as its 100% nominal capacity reference
         start = df.groupby("unit")["capacity_ah"].transform(lambda s: s.iloc[:3].median())
         df["soh"] = df["capacity_ah"] / start * 100.0
     return df
@@ -108,10 +113,11 @@ def extra_features(df, spec):
         # Fade extrapolation: cycles until state of health reaches end of life at the recent fade rate.
         unit, cycle = df["unit"], df["cycle"].astype(float)
         soh = df.groupby("unit", sort=False)["soh"].transform(lambda s: s.rolling(5, min_periods=1).median()) / 100.0
-        eol = 0.8
+        eol = 0.8  # 80% SoH end-of-life threshold for battery cells
         cols = {f"soh{SEP}margin": soh - eol}
         for w in (10, 20):
             slope = _window_slope(soh, unit, cycle, w)
+            # Floor fade rate at 1e-4 to avoid division by zero or negative-fade explosions; cap at 300 cycles
             cols[f"soh{SEP}extrap{w}"] = np.clip((soh - eol) / np.maximum(-slope, 1e-4), 0, 300)
         parts.append(pd.DataFrame(cols, index=df.index))
     return pd.concat(parts, axis=1) if parts else None

@@ -39,6 +39,7 @@ def _cut(df, units, rng):
 
 
 def _write(spec, profile, train, test, rul, out_dir):
+    # Write train_<profile>.csv, test_<profile>.csv, and RUL_<profile>.txt using external upload column names.
     out_dir.mkdir(parents=True, exist_ok=True)
     rename = {"unit": spec.id_column, "cycle": spec.time_column}
     cols = spec.upload_columns
@@ -50,6 +51,7 @@ def _write(spec, profile, train, test, rul, out_dir):
 
 
 def write_battery(table, eol, out_dir):
+    # Split PCoE battery cells into train/test (capped at EOL cycle) plus a console sample_PCOE.csv fleet.
     spec = get("battery")
     df = table.rename(columns={"cell": "unit"})
     usable = [c for c, e in eol.items() if e and c not in BATTERY_EXCLUDED]
@@ -67,6 +69,7 @@ def write_battery(table, eol, out_dir):
 
 
 def write_bearing(table, out_dir):
+    # Split FEMTO bearings into train/test sets and truncate test bearings for RUL evaluation.
     spec = get("bearing")
     df = table.rename(columns={"bearing": "unit", "minute": "cycle"})
     rng = np.random.default_rng(SEED)
@@ -80,13 +83,16 @@ def write_hydraulic(table, out_dir):
     """Sessions of the held-out blocks are the test set, whole (the target is a condition, not a life)."""
     spec = get("hydraulic")
     df = table.rename(columns={"session": "unit"})
+    # Hold out entire test blocks so evaluation tests unseen cooler/accumulator combinations.
     test_mask = df["block"].isin(HYDRAULIC_TEST_BLOCKS)
     train, test = df[~test_mask], df[test_mask]
     out_dir.mkdir(parents=True, exist_ok=True)
     rename = {"unit": spec.id_column, "cycle": spec.time_column}
     labels = spec.label_columns
+    # Training file keeps label columns (margin, cooler/valve/pump, block); test file omits them like a real upload.
     train.rename(columns=rename)[spec.upload_columns + labels].to_csv(out_dir / "train_UCI.csv", index=False)
     test.rename(columns=rename)[spec.upload_columns].to_csv(out_dir / "test_UCI.csv", index=False)
+    # Write final-cycle condition margin per test session to RUL_UCI.txt and full per-cycle labels to labels_UCI.csv.
     last = test.groupby("unit").tail(1)
     (out_dir / "RUL_UCI.txt").write_text("\n".join(f"{m:g}" for m in last["margin"]) + "\n")
     test.rename(columns=rename)[[spec.id_column, spec.time_column, *labels]].to_csv(out_dir / "labels_UCI.csv", index=False)
@@ -94,6 +100,7 @@ def write_hydraulic(table, out_dir):
 
 
 def write_power(table, out_dir):
+    # Split IGBT devices into train/test (device 3 held out) and generate a multi-device sample_IGBT.csv.
     spec = get("power")
     df = table.rename(columns={"device": "unit", "minute": "cycle"})
     rng = np.random.default_rng(SEED)

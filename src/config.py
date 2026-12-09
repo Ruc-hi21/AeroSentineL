@@ -4,10 +4,10 @@ from pathlib import Path
 
 # Paths
 ROOT = Path(__file__).resolve().parents[1]  # repo root; parents[0]=src, parents[1]=repo
-RAW_DATA_DIR = ROOT / "data" / "raw"
+RAW_DATA_DIR = ROOT / "data" / "raw"  # raw downloaded training/test datasets
 SAMPLES_DIR = ROOT / "data" / "samples"  # one-unit demo files, built by scripts/make_samples.py
-MODELS_DIR = ROOT / "models"
-REPORTS_DIR = ROOT / "reports"
+MODELS_DIR = ROOT / "models"  # versioned serialized model artifacts directory
+REPORTS_DIR = ROOT / "reports"  # evaluation metrics, predictions, and figures directory
 
 # Dataset & reproducibility
 # The four NASA C-MAPSS subsets. Conditions = distinct operating conditions (altitude, Mach,
@@ -37,13 +37,13 @@ SAMPLE_SET = [
     ("IGBT", 3, "failing", 2), ("IGBT", 3, "healthy", 46),
 ]
 MODEL_VERSION = "v4"  # v4: turbofan, battery and bearing models behind a component-recognition model
-SEED = 42
+SEED = 42  # global RNG seed for reproducible splits, clustering, tuning, and XGBoost training
 
 # Raw C-MAPSS columns (26 per row)
-ID_COLS = ["unit", "cycle"]
-SETTING_COLS = [f"setting_{i}" for i in range(1, 4)]
+ID_COLS = ["unit", "cycle"]  # entity identifier and monotonic time index
+SETTING_COLS = [f"setting_{i}" for i in range(1, 4)]  # 3 operational settings (altitude, Mach, throttle)
 SENSOR_COLS = [f"sensor_{i}" for i in range(1, 22)]  # sensor_1..sensor_21 per C-MAPSS spec
-RAW_COLUMNS = ID_COLS + SETTING_COLS + SENSOR_COLS
+RAW_COLUMNS = ID_COLS + SETTING_COLS + SENSOR_COLS  # canonical 26-column C-MAPSS header order
 
 # Labeling & split
 RUL_CAP = 125  # early-life cycles treated as equally healthy (piecewise-linear target)
@@ -72,22 +72,22 @@ ROLLING_WINDOWS = (5, 15, 30, 60)  # rolling mean / std
 EWM_ALPHAS = (0.05, 0.1, 0.3)  # exponentially weighted means: slow to fast memory
 SLOPE_WINDOWS = (15, 30, 50, 90)  # least-squares trend of each sensor over the last N cycles
 BASELINE_CYCLES_PER_UNIT = 15  # drift = smoothed reading minus the unit's own first-N-cycle mean
-DRIFT_SMOOTHING = 5
+DRIFT_SMOOTHING = 5  # rolling mean window applied before subtracting per-unit baseline
 
 # Risk bands, most severe first: a unit falls in the first band whose RUL limit it is <= to.
 # These limits are a design choice, not a validated standard.
-RISK_BANDS = ["NORMAL", "AT_RISK", "HIGH_RISK", "FAILURE_LIKELY"]
-RISK_LIMITS = {"FAILURE_LIKELY": 15, "HIGH_RISK": 30, "AT_RISK": 60}
+RISK_BANDS = ["NORMAL", "AT_RISK", "HIGH_RISK", "FAILURE_LIKELY"]  # ordered class labels (0..3)
+RISK_LIMITS = {"FAILURE_LIKELY": 15, "HIGH_RISK": 30, "AT_RISK": 60}  # upper RUL thresholds per risk band
 LOW_CONFIDENCE = 0.6  # risk predictions with lower probability are flagged for review
 # Risk = (1 - blend) * classifier probabilities + blend * band probabilities implied by the RUL
 # regressor (Gaussian with this sd around its prediction). blend is picked by CV during training.
-RISK_BLEND_GRID = (0.0, 0.25, 0.5, 0.75, 1.0)
-RISK_BLEND_SIGMA = 8.0  # cycles
+RISK_BLEND_GRID = (0.0, 0.25, 0.5, 0.75, 1.0)  # candidate weights searched during CV calibration
+RISK_BLEND_SIGMA = 8.0  # cycles; Gaussian std dev around point RUL prediction
 
 # Training
 # 0 = use default XGBoost params (~20 s). On FD001, 20 Optuna trials took ~4 min
 # and changed validation RMSE by < 0.1, so tuning is opt-in: --trials 20
-OPTUNA_TRIALS = 0
+OPTUNA_TRIALS = 0  # default trial count (0 disables Optuna search)
 CV_FOLDS = 3  # GroupKFold splits for optional Optuna tuning
 REPORT_CV_FOLDS = 5  # GroupKFold splits for the reported CV metrics and the blend choice
 RUL_INTERVAL = (0.1, 0.9)  # quantile pair yielding the 80% prediction interval

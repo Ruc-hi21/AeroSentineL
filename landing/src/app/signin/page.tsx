@@ -4,15 +4,18 @@ import { ArrowLeft } from '@phosphor-icons/react/dist/ssr';
 import { Logo } from '@/components/ui';
 import SignInForm from './SignInForm';
 
+// Prevent search engines from indexing the sign-in screen
 export const metadata: Metadata = {
   title: 'Sign in | AeroSentinel',
   description: 'Sign in to the AeroSentinel predictive maintenance console.',
   robots: { index: false },
 };
 
+/** /signin route presenting a two-column split layout: form on the left, console preview on desktop. */
 export default function SignInPage() {
   return (
     <main id="main" className="grid min-h-[100svh] grid-cols-1 lg:grid-cols-2">
+      {/* Left column: header navigation, sign-in form, and legal disclaimer */}
       <div className="flex flex-col px-4 py-6 sm:px-8 lg:px-12">
         <div className="flex items-center justify-between">
           <Link href="/" aria-label="AeroSentinel home" className="rounded-lg">
@@ -35,6 +38,7 @@ export default function SignInPage() {
         </p>
       </div>
 
+      {/* Right column (desktop only): blueprint backdrop, console screenshot, and headline metrics */}
       <aside className="relative hidden overflow-hidden border-l border-line bg-surface lg:block" aria-label="Console preview">
         <div className="blueprint absolute inset-0" aria-hidden="true" />
         <div className="relative flex h-full flex-col justify-center p-12">
@@ -45,6 +49,7 @@ export default function SignInPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/shots/status.webp" alt="AeroSentinel unit status page" className="aspect-[16/11] w-full object-cover object-top" />
           </div>
+          {/* Key evaluation summary metrics displayed below the preview */}
           <dl className="mt-8 grid grid-cols-3 gap-6">
             {[
               ['5', 'component models'],

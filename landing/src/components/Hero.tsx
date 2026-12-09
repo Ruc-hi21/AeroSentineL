@@ -11,16 +11,20 @@ import { DemoButton } from './ui';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
+// Client-only dynamic import so Three.js / WebGL never executes during SSR or static export
 const EngineScene = dynamic(() => import('./EngineScene'), {
   ssr: false,
   loading: () => <div className="absolute inset-0" aria-hidden="true" />,
 });
 
+/** Above-the-fold hero combining staggered editorial copy, key metrics, and the 3D turbofan canvas. */
 export default function Hero() {
   const reduce = useReducedMotion();
   const section = useRef<HTMLElement>(null);
+  // Mutable scroll progress object read directly inside EngineScene's useFrame loop
   const scroll = useMemo(() => ({ p: 0 }), []);
 
+  // Track hero scroll progress [0..1] to rotate the 3D engine smoothly as the user scrolls down
   useGSAP(
     () => {
       ScrollTrigger.create({
@@ -36,6 +40,7 @@ export default function Hero() {
     { scope: section },
   );
 
+  // Staggered entrance preset for hero typography, CTA, and metrics
   const enter = (i: number) => ({
     initial: reduce ? { opacity: 0 } : { opacity: 0, y: 24, filter: 'blur(6px)' },
     animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
@@ -47,6 +52,7 @@ export default function Hero() {
       <div className="blueprint absolute inset-0 [mask-image:radial-gradient(ellipse_at_70%_45%,black_20%,transparent_70%)]" aria-hidden="true" />
 
       <div className="wrap relative grid min-h-[100svh] grid-cols-1 items-center gap-8 pb-16 pt-28 lg:grid-cols-12 lg:pb-24 lg:pt-24">
+        {/* Left column: headline, lead copy, primary demo CTA, and headline proof points */}
         <div className="relative z-10 lg:col-span-7">
           <motion.h1 {...enter(1)} id="hero-title" className="heading-1 hero-ink max-w-[680px]">
             Know which part
@@ -77,6 +83,7 @@ export default function Hero() {
           </motion.dl>
         </div>
 
+        {/* Right column: interactive 3D turbofan canvas with floating sample unit badge */}
         <motion.div
           className="relative h-[380px] sm:h-[480px] lg:col-span-5 lg:-ml-32 lg:-mr-12 lg:h-[640px]"
           initial={{ opacity: 0 }}

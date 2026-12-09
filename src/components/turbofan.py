@@ -26,6 +26,7 @@ _C = [  # key, code, name, description, unit, decimals, module (NASA C-MAPSS doc
     ("sensor_21", "W32", "LPT coolant bleed", "LPT coolant bleed (W32)", "lbm/s", 3, "lpt"),
 ]
 
+# Component specification for NASA C-MAPSS turbofan engines (21 sensors, 3 operating settings, 4 subsets).
 TURBOFAN = ComponentSpec(
     key="turbofan", name="Turbofan engine", unit_title="Engine", unit_plural="engines",
     id_column="unit", time_column="cycle", time_title="Cycle", life_unit="cycles",
@@ -35,6 +36,7 @@ TURBOFAN = ComponentSpec(
     channels=tuple(Channel(*c) for c in _C),
     modules=(("fan", "Fan"), ("lpc", "LPC"), ("hpc", "HPC"), ("comb", "Combustor"), ("hpt", "HPT"),
              ("lpt", "LPT"), ("noz", "Nozzle"), ("byp", "Bypass duct")),
+    # Four C-MAPSS benchmark subsets differing in operating condition count (1 vs 6) and fault modes (HPC vs HPC+Fan).
     profiles={
         "FD001": Profile("FD001", "1 operating condition, HPC degradation", 1, ("HPC",), 100, 100),
         "FD002": Profile("FD002", "6 operating conditions, HPC degradation", 6, ("HPC",), 260, 259),

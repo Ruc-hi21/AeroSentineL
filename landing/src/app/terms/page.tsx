@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import LegalShell from '@/components/LegalShell';
 
+// Page-specific metadata for the /terms route
 export const metadata: Metadata = { title: 'Terms | AeroSentinel', description: 'Terms of use for AeroSentinel.' };
 
+/** Static Terms of Use page outlining MIT licensing and decision-support boundaries. */
 export default function Terms() {
   return (
     <LegalShell title="Terms of use" updated="13 November 2026">

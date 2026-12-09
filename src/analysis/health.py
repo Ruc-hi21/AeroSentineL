@@ -14,6 +14,8 @@ from src.config import (
 
 
 class HealthAnalyzer:
+    """Computes directional z-score health trajectories and out-of-range flags relative to healthy baseline."""
+
     def fit(self, train_df, sensors, baseline_cycles=BASELINE_CYCLES):
         """Learn the healthy baseline from training data that has a `rul` column."""
         self.sensors = list(sensors)
@@ -29,10 +31,12 @@ class HealthAnalyzer:
         # +1 if the sensor rises as RUL falls, -1 if it drops.
         self.direction = -np.sign(train_df[self.sensors].corrwith(train_df["rul"]))
 
+        # Compute permissible operating bounds expanded by RANGE_MARGIN on each side
         span = train_df[self.sensors].max() - train_df[self.sensors].min()
         self.low = train_df[self.sensors].min() - RANGE_MARGIN * span
         self.high = train_df[self.sensors].max() + RANGE_MARGIN * span
 
+        # Set abnormal threshold at high quantile of smoothed healthy baseline scores
         self.threshold = float(self.health_score(baseline).quantile(ABNORMAL_QUANTILE))
         return self
 
@@ -41,6 +45,7 @@ class HealthAnalyzer:
         return (df[self.sensors] - self.mean) / self.std * self.direction
 
     def health_score(self, df):
+        # Average directed deviations across kept sensors, then smooth causally per unit
         raw = self.sensor_deviation(df).mean(axis=1)
         return raw.groupby(df["unit"]).transform(
             lambda s: s.rolling(HEALTH_SMOOTHING, min_periods=1).mean()
@@ -63,7 +68,7 @@ def compute_fleet_health_distribution(scores: pd.Series, threshold: float) -> di
     (HealthAnalyzer.threshold): normal <= threshold < degraded <= CRITICAL_HEALTH_MULTIPLE
     x threshold < critical.
     """
-    critical_limit = CRITICAL_HEALTH_MULTIPLE * threshold
+    critical_limit = CRITICAL_HEALTH_MULTIPLE * threshold  # upper boundary separating degraded from critical
     return {
         "normal": int((scores <= threshold).sum()),
         "degraded": int(((scores > threshold) & (scores <= critical_limit)).sum()),

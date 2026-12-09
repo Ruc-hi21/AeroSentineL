@@ -54,6 +54,8 @@ BAND_TEXT = {"NORMAL": "Normal", "AT_RISK": "At risk", "HIGH_RISK": "High risk",
 
 _ids = itertools.count()
 
+# Master stylesheet injected into every page: CSS variables, keyframe animations, Streamlit chrome overrides,
+# and custom component classes (.as-head, .as-sec, .as-stat, .as-verdict, .as-ind, .as-proc, .as-home).
 GLOBAL_CSS = """
 <style>
 :root {
@@ -635,6 +637,7 @@ def inject():
 # ---------------------------------------------------------------- motion runtime
 # Runs once in the parent page (the component iframe is same-origin): staggers the reveal of new
 # content and counts numbers to their value, from the previous value when the same readout updates.
+# MutationObserver script mounted in the sidebar iframe to animate reveals and numeric count-ups once per element.
 MOTION_JS = r"""
 <script>
 (function () {
@@ -697,6 +700,7 @@ MOTION_JS = r"""
 def motion():
     """Load the motion runtime once: a zero-height same-origin iframe in the sidebar (hidden by CSS)."""
     import streamlit.components.v1 as components
+    # Render inside the sidebar so it persists across main-area updates without taking vertical space.
     with st.sidebar:
         components.html(MOTION_JS, height=0)
 
@@ -708,6 +712,7 @@ def _register_plotly_template():
                 tickcolor=t["line_strong"], ticklen=4, tickfont=dict(family=MONO, size=12, color="#98a0aa"),
                 title=dict(font=dict(family=SANS, size=13, color=t["text_2"]), standoff=10), showspikes=False,
                 automargin=True, separatethousands=True, nticks=8)
+    # Register and activate the transparent dark Plotly layout template at module import time.
     pio.templates["aerosentinel"] = go.layout.Template(layout=dict(
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family=SANS, color=t["text_2"], size=12),
@@ -730,6 +735,7 @@ def chart(fig, key=None, height=None, on_select=None):
     """Plotly chart in the AeroSentinel template (Streamlit's own theme would override it)."""
     if height:
         fig.update_layout(height=height)
+    # Pass theme=None to preserve the custom aerosentinel template; hide Plotly's modebar for a clean panel.
     kwargs = dict(theme=None, key=key, config={"displayModeBar": False})
     if on_select:
         kwargs.update(on_select=on_select, selection_mode="points")
@@ -738,6 +744,7 @@ def chart(fig, key=None, height=None, on_select=None):
 
 # ---------------------------------------------------------------- HTML primitives
 def esc(text):
+    # Escape user/model strings before interpolating into raw HTML fragments.
     return html.escape(str(text))
 
 
@@ -763,10 +770,12 @@ def stat(label, value, unit="", foot="", color=None, meter=None, tip=""):
     color marks a status (top line, marker and value); meter (0 to 1) draws a bar under the value;
     tip is a plain-language explanation that slides up when the tile is hovered or focused.
     """
+    # Use sans-serif styling for purely textual statuses; monospace for numeric/mixed readouts.
     is_text = isinstance(value, str) and not any(ch.isdigit() for ch in value)
     cls = "v" + (" t" if is_text else "") + (" c" if color else "")
     bar = ""
     if meter is not None:
+        # Clamp meter progress to [0, 1] before rendering the horizontal bar width.
         share = max(0.0, min(1.0, float(meter)))
         bar = f'<div class="m"><i style="width:{share:.1%};--mc:{color or TOKENS["accent"]}"></i></div>'
     hint = f'<div class="tip"><b>What this means</b>{esc(tip)}</div>' if tip else ""
@@ -785,6 +794,7 @@ def life_gauge(value, low, high, cap, limits, band, label):
     frame and the estimate as a marker. limits: band -> upper limit; band: the predicted band (highlighted)."""
     order = ["FAILURE_LIKELY", "HIGH_RISK", "AT_RISK", "NORMAL"]
     edges = [0, limits["FAILURE_LIKELY"], limits["HIGH_RISK"], limits["AT_RISK"], cap]
+    # Convert life-unit positions to 0-100% offsets along the horizontal gauge track.
     pct = lambda x: max(0.0, min(100.0, float(x) / cap * 100))  # noqa: E731
     zones = "".join(
         f'<span class="z{" on" if b == band else ""}" style="left:{pct(lo):.2f}%;width:calc({pct(hi) - pct(lo):.2f}% - 2px);--zc:{BAND_COLORS[b]}"'
@@ -793,6 +803,7 @@ def life_gauge(value, low, high, cap, limits, band, label):
     frame = ""
     if low is not None and high is not None:
         frame = f'<span class="rng" style="left:{pct(low):.2f}%;width:{max(pct(high) - pct(low), 0.6):.2f}%" title="likely range"></span>'
+    # Anchor the marker label left/right near the track ends so it never clips outside the panel.
     side = " a" if pct(value) < 14 else " b" if pct(value) > 86 else ""
     keys = "".join(f'<span class="{"on" if b == band else ""}" style="--zc:{BAND_COLORS[b]}"><i></i>{esc(BAND_TEXT[b])}</span>' for b in order)
     return (f'<div class="as-gauge">{zones}{frame}<span class="mk{side}" style="left:{pct(value):.2f}%"><b>{esc(label)}</b></span>{ticks}</div>'
@@ -802,6 +813,7 @@ def life_gauge(value, low, high, cap, limits, band, label):
 def verdict(state, kicker, reason, number="", number_label="", unit="", range_html="", gauge=""):
     """The unit's verdict in one panel: condition and why, the headline number, and its place on the risk bands."""
     s = STATES[state]
+    # Pulse the status dot for actionable states (Critical / Warning).
     live = " live" if state in ("CRITICAL", "WARNING") else ""
     mid = (f'<div><div class="k">{esc(number_label)}</div><div class="num">{esc(number)}</div><div class="u">{esc(unit)}</div>'
            f'{f"<div class=rg>{range_html}</div>" if range_html else ""}</div>') if number else ""
@@ -817,6 +829,7 @@ def _spark(values, limit=2.4):
     if len(v) == 1:
         v = v * 2
     lo, hi = min(-1.0, min(v)), max(4.0, max(v))
+    # Map series points into percentage polygon coordinates for CSS clip-path rendering.
     x = lambda i: i / (len(v) - 1) * 100  # noqa: E731
     y = lambda val: 100 - (val - lo) / (hi - lo) * 100  # noqa: E731
     top = [f"{x(i):.1f}% {y(val):.1f}%" for i, val in enumerate(v)]
@@ -831,6 +844,7 @@ def indicators(rows, per=""):
     """Leading indicators from [{'code', 'name', 'module', 'drift', 'trend', 'status', 'history', 'color'}]:
     one row per sensor with its drift trace, its drift now and its level."""
     out = []
+    # Build one grid row per sensor with its metadata, CSS sparkline, latest drift, and status chip.
     for r in rows:
         trend = f'{r["trend"]:+.1f} {esc(per)}' if per else ""
         out.append(
@@ -842,26 +856,31 @@ def indicators(rows, per=""):
 
 
 def stats(items):
+    # Render a responsive CSS grid of stat() HTML cards.
     st.html(f'<div class="as-stats">{"".join(items)}</div>')
 
 
 def state_badge(state):
+    # Return an inline HTML badge for a unit condition state.
     s = STATES[state]
     return f'<span class="as-state" style="--c:{s["color"]}"><i></i>{esc(s["label"])}</span>'
 
 
 def band_badge(band):
+    # Return an inline HTML badge for a backend risk band.
     color = BAND_COLORS.get(band, STATES["INSUFFICIENT"]["color"])
     return f'<span class="as-state" style="--c:{color}"><i></i>{esc(BAND_TEXT.get(band, band))}</span>'
 
 
 def flags(items):
+    # Render review-reason pills as inline bordered tags.
     return "".join(f'<span class="as-flag">{esc(x)}</span>' for x in items)
 
 
 def distribution(counts):
     """Condition distribution: a 100% bar plus a labelled count per state, in severity order."""
     total = max(1, sum(counts.values()))
+    # Proportional segments in the 100% stacked bar followed by a 5-column breakdown legend.
     bar = "".join(f'<span title="{esc(STATES[k]["label"])}: {n}" style="flex:{n};background:{STATES[k]["color"]}"></span>'
                   for k, n in counts.items() if n)
     keys = "".join(f'<div class="k" style="--c:{STATES[k]["color"]}"><div class="n">{n}</div>'
@@ -888,10 +907,12 @@ def actions(items):
 
 
 def note(text):
+    # Render a left-bordered muted callout note (expects pre-escaped HTML if markup is used).
     st.html(f'<div class="as-note">{text}</div>')
 
 
 def empty(title, body):
+    # Render a dashed empty-state card when prerequisite data is missing.
     st.html(f'<div class="as-empty"><h3>{esc(title)}</h3><p>{body}</p></div>')
 
 
@@ -913,6 +934,7 @@ PREFLIGHT = [
 def preflight(name, duration=3.6):
     """The pre-flight animation shown while a file is processed: an aircraft crossing a radar sky while the
     pipeline's stages are checked off one after another. Pure CSS (st.html allows no script and no SVG)."""
+    # Compute staggered animation delays so each pipeline step checks off evenly over `duration`.
     step = duration / len(PREFLIGHT)
     rows = "".join(f'<div class="st" style="--d:{i * step:.2f}s;--step:{step:.2f}s"><i></i>{esc(label)}<small>{esc(code)}</small></div>'
                    for i, (label, code) in enumerate(PREFLIGHT))

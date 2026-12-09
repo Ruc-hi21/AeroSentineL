@@ -11,6 +11,7 @@ def _monotonicity(series):  # private helper; call via score_sensors
     diffs = np.diff(series.rolling(ROLLING_WINDOW, min_periods=1).mean().to_numpy())
     if len(diffs) == 0:
         return 0.0
+    # Net directional steps normalized by total steps yields 1.0 for strictly monotonic trajectories
     return abs((diffs > 0).sum() - (diffs < 0).sum()) / len(diffs)
 
 
@@ -19,6 +20,7 @@ def score_sensors(df, sensors=None):
     rows = []
     for sensor in sensors or SENSOR_COLS:
         std = df[sensor].std()
+        # Flag near-constant sensors below threshold so uninformative channels are excluded
         constant = std < CONSTANT_STD_THRESHOLD
         rows.append({
             "sensor": sensor,
@@ -39,6 +41,7 @@ def select_sensors(df, sensors=None):
 
 def identify_accelerated_units(trends: pd.DataFrame, slope_col: str = "slope", threshold: float = -1.5) -> list[int]:
     """Filter units exhibiting accelerated sensor drift steeper than threshold."""
+    # Guard against missing schema columns before filtering
     if slope_col not in trends.columns or "unit" not in trends.columns:
         return []
     return trends[trends[slope_col] < threshold]["unit"].tolist()

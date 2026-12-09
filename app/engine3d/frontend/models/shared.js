@@ -9,6 +9,7 @@ export const metal = (color, rough, metalness = 0.85) => new T.MeshStandardMater
 export const physical = (color, rough, metalness = 0.9, extra = {}) => new T.MeshPhysicalMaterial({
   color, roughness: rough, metalness, clearcoat: 0.6, clearcoatRoughness: 0.25, ...extra });
 
+// Renders procedural 2D canvas art into a Three.js CanvasTexture with optional sRGB encoding and 4x anisotropy.
 export function canvasTexture(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -35,6 +36,7 @@ export function lathe(points, mat, segs = 72, start = 0, len = Math.PI * 2) {
   m.rotation.z = -Math.PI / 2;
   return m;
 }
+// Axis-aligned solid cylinder centered between axial stations x0 and x1 along world X.
 export function axialCylinder(r, x0, x1, mat, segs = 48) {
   const m = new T.Mesh(new T.CylinderGeometry(r, r, x1 - x0, segs, 1), mat);
   m.rotation.z = Math.PI / 2; m.position.x = (x0 + x1) / 2;
@@ -52,12 +54,14 @@ export function sectionCut(profile, mat = CUT) {
   g.add(faceZ, faceY, lineZ, lineY);
   return g;
 }
+// Draws a 270-degree edge-highlight arc along a sectioned radius r at axial station x.
 export function ring(r, x) {
   const pts = []; for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 1.5; pts.push(new T.Vector3(x, -r * Math.sin(a), r * Math.cos(a))); }
   return new T.Line(new T.BufferGeometry().setFromPoints(pts), EDGE);
 }
 // Closed rectangle profile (r0..r1, x0..x1), for tubes and discs cut by sectionCut.
 export const rectProfile = (r0, r1, x0, x1) => [V2(r0, x0), V2(r1, x0), V2(r1, x1), V2(r0, x1)];
+// Hollow sectioned cylinder combining a 270-degree lathe shell with hatched sectionCut end-caps.
 export function tube(r0, r1, x0, x1, mat, segs = 72) {
   const g = new T.Group();
   const p = [...rectProfile(r0, r1, x0, x1), V2(r0, x0)];
@@ -88,6 +92,7 @@ export function cable(points, radius, mat, segs = 64) {
   return new T.Mesh(new T.TubeGeometry(curve, segs, radius, 10, false), mat);
 }
 
+// Releases GPU geometries, custom textures, and materials while keeping shared CUT, EDGE, and hatch assets intact.
 export function dispose(obj) {
   obj.traverse((o) => {
     if (o.geometry) o.geometry.dispose();

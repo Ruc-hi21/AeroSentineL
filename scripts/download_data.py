@@ -30,6 +30,7 @@ CACHE = Path(os.environ.get("AEROSENTINEL_CACHE", Path.home() / ".cache" / "aero
 
 
 def files_for(subset):
+    # Return the three C-MAPSS filenames expected for a given turbofan subset.
     return [f"train_{subset}.txt", f"test_{subset}.txt", f"RUL_{subset}.txt"]
 
 
@@ -39,6 +40,7 @@ def _fetch(url, path):
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
     print(f"Downloading {url} ...", flush=True)
+    # Write to a temporary .part file first and atomically rename on completion.
     tmp = path.with_suffix(".part")
     with urllib.request.urlopen(url, timeout=600) as response, open(tmp, "wb") as out:
         while chunk := response.read(1 << 20):
@@ -48,6 +50,7 @@ def _fetch(url, path):
 
 
 def turbofan(subsets):
+    # Download the C-MAPSS archive and extract missing train/test/RUL text files for requested subsets.
     RAW_DATA_DIR.mkdir(parents=True, exist_ok=True)
     wanted = [name for s in subsets for name in files_for(s) if not (RAW_DATA_DIR / name).exists()]
     if not wanted:
@@ -69,6 +72,7 @@ def turbofan(subsets):
 
 
 def battery():
+    # Download NASA PCoE battery zip, extract .mat cell files into cache, and write PCOE CSV splits.
     from src.components import battery_data, splits
 
     if (RAW_DATA_DIR / "train_PCOE.csv").exists():
@@ -89,6 +93,7 @@ def battery():
 
 
 def bearing():
+    # Download FEMTO bearing zip, compute per-minute vibration features, and write FEMTO CSV splits.
     from src.components import bearing_data, splits
 
     if (RAW_DATA_DIR / "train_FEMTO.csv").exists():
@@ -105,6 +110,7 @@ def bearing():
 
 
 def hydraulic():
+    # Download UCI hydraulic rig dataset, reduce 60 s load cycles to means/windows, and write UCI splits.
     from src.components import hydraulic_data, splits
 
     if (RAW_DATA_DIR / "train_UCI.csv").exists():
@@ -119,6 +125,7 @@ def hydraulic():
 
 
 def power():
+    # Download NASA IGBT ageing archive, extract square-gate switching features, and write IGBT splits.
     from src.components import power_data, splits
 
     if (RAW_DATA_DIR / "train_IGBT.csv").exists():
@@ -139,6 +146,7 @@ ALL = ["turbofan", "battery", "bearing", "hydraulic", "power"]
 
 
 def main(args):
+    # Normalize CLI arguments (components or FD00x subsets), download selected datasets, and regenerate samples.
     args = [a.upper() if a.upper().startswith("FD") else a.lower() for a in args] or ALL
     subsets = [a for a in args if a in SUBSETS]
     if "turbofan" in args or subsets:

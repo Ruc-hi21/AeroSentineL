@@ -18,6 +18,8 @@ _C = [  # key, code, name, description, unit, decimals, module
     ("charge_temp_max_c", "Tchg", "Charge temperature", "Peak cell temperature while charging", "°C", 1, "can"),
 ]
 
+# Component specification for NASA PCoE 18650 Li-ion battery cells:
+# 13 per-cycle features across 5 physical modules, 1 derived SOH channel, and PCOE profile thresholds.
 BATTERY = ComponentSpec(
     key="battery", name="Li-ion battery cell", unit_title="Cell", unit_plural="cells",
     id_column="cell", time_column="cycle", time_title="Cycle", life_unit="cycles",
@@ -27,6 +29,7 @@ BATTERY = ComponentSpec(
     channels=tuple(Channel(*c) for c in _C),
     modules=(("stack", "Electrode stack"), ("interface", "Electrode interface"), ("electrolyte", "Electrolyte"),
              ("terminal", "Terminals"), ("can", "Can and thermal")),
+    # SOH is computed in feature engineering from early-cycle capacity before condition normalization.
     derived=(Channel("soh", "SOH", "State of health", "Capacity relative to the cell's first discharges", "%", 1,
                      "stack"),),
     settings_as_features=True,

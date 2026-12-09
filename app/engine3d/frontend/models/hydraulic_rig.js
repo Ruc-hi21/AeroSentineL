@@ -11,6 +11,7 @@ import { T, V2, physical, metal, lathe, cable, canvasTexture } from './shared.js
 const CYL = { x0: 1.05, x1: 2.55, y: -1.4, z: 1.18, r: 0.2 };
 const STROKE = 0.95;
 
+// Builds the hydraulic actuator rig context (cylinder, rails, HMI cabinet, filters) and returns shared cycle state.
 export function rigContext(root, mods, M0) {
   const gsap = window.gsap;
   const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -118,6 +119,7 @@ export function rigContext(root, mods, M0) {
   return {
     cyc,
     materials: [M.cabinet, M.door, M.dark, M.conduit],
+    // Syncs piston rod extension, cabinet indicator lamps, and periodic 5 Hz HMI canvas redraws.
     tick(dt, explode) {
       rod.position.x = cyc.rod * STROKE;
       lamps[0].mat.color.copy(lamps[0].base).multiplyScalar(cyc.phase === 'IDLE' ? 0.35 : 1.6);

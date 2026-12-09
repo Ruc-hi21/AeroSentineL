@@ -8,13 +8,16 @@ from app.theme import esc
 from src.export import result_json, units_table
 
 theme.page_head("Export", "Download the current analysis for reporting or further work.")
+# Stop with an empty-state prompt if no analysis has been run yet; derive file stem from source name.
 result = require_result()
 stem = st.session_state.get("source_name", "analysis").rsplit(".", 1)[0]
 
+# Display job metadata summary before offering export formats.
 theme.kv([("Job", f"<code>{esc(result.job_id)}</code>"), ("Model", esc(result.model_version)),
           ("Engines", str(len(result.units))), ("Cycles", f"{len(result.history):,}")])
 
 theme.section("Files")
+# Provide three download buttons: per-unit summary CSV, full cycle-level history CSV, and complete JSON payload.
 cols = st.columns(3, gap="medium")
 with cols[0]:
     st.download_button("Engine results (CSV)", units_table(result.units).to_csv(index=False),

@@ -6,6 +6,7 @@ import { Clock, Gauge, Waveform, Path } from '@phosphor-icons/react';
 import { EASE } from '@/lib/site';
 import { Reveal, SectionHead } from './ui';
 
+// Tab definitions for the four core questions answered per monitored unit
 const QUESTIONS = [
   {
     id: 'life',
@@ -34,8 +35,10 @@ const QUESTIONS = [
 ] as const;
 type Id = (typeof QUESTIONS)[number]['id'];
 
+/** Renders the RUL point estimate (23 cycles), 80% interval, and banded life-gauge bar. */
 function LifePanel() {
   const scale = 125;
+  // Cumulative upper bounds for the 4-band RUL scale
   const bands = [
     { to: 15, c: 'bg-critical', l: 'Critical' },
     { to: 30, c: 'bg-warning', l: 'Warning' },
@@ -53,6 +56,7 @@ function LifePanel() {
       <p className="body-6 mt-2 text-muted">
         80% range <span className="data text-ink">17 to 31</span> · end of life between cycles <span className="data text-ink">312 and 326</span>
       </p>
+      {/* Banded scale bar with overlaid 80% confidence bracket (17..31) and point needle (23) */}
       <div className="relative mt-10">
         <div className="flex h-2 overflow-hidden rounded-full">
           {bands.map((b) => {
@@ -71,6 +75,7 @@ function LifePanel() {
   );
 }
 
+/** Renders the four risk-band probabilities as animated horizontal bars plus status chips. */
 function RiskPanel() {
   const rows = [
     { l: 'Normal', p: 4, c: 'bg-healthy' },
@@ -84,6 +89,7 @@ function RiskPanel() {
         <p className="caption-2 text-faint">Risk band</p>
         <span className="caption-4 rounded-md bg-warning/15 px-2 py-0.5 text-warning">Warning · High risk</span>
       </div>
+      {/* Probability distribution across the four risk tiers */}
       <ul className="mt-6 space-y-4">
         {rows.map((r, i) => (
           <li key={r.l} className="grid grid-cols-[112px_1fr_48px] items-center gap-4">
@@ -101,6 +107,7 @@ function RiskPanel() {
           </li>
         ))}
       </ul>
+      {/* Five console status badges with Warning highlighted */}
       <div className="mt-8 grid grid-cols-5 gap-2">
         {[
           ['Critical', 'text-critical'],
@@ -118,6 +125,7 @@ function RiskPanel() {
   );
 }
 
+/** Renders an engine gas-path schematic shaded by sensor drift (sigma) and top drifting sensors. */
 function WherePanel() {
   const parts = [
     { p: 'Fan', d: 0.2 },
@@ -127,6 +135,7 @@ function WherePanel() {
     { p: 'HPT', d: 1.6 },
     { p: 'LPT', d: 2.4 },
   ];
+  // Map drift magnitude (in sigma) to warning/degrading/healthy hex colors
   const tone = (d: number) => (d >= 2 ? '#c24e00' : d >= 1 ? '#9a7200' : '#198038');
   return (
     <div>
@@ -149,6 +158,7 @@ function WherePanel() {
           </motion.div>
         ))}
       </div>
+      {/* Top three drifting sensors with sigma deviation */}
       <ul className="mt-6 space-y-2">
         {[
           { s: 'T50', n: 'LPT outlet temperature', d: 2.4 },
@@ -168,6 +178,7 @@ function WherePanel() {
   );
 }
 
+/** Renders a diverging bar chart of per-sensor cycle contributions (positive extends, negative shortens). */
 function WhyPanel() {
   const rows = [
     { s: 'T50 · LPT outlet temp', v: -7.8 },
@@ -176,7 +187,7 @@ function WhyPanel() {
     { s: 'Nc · core speed', v: -2.1 },
     { s: 'phi · fuel flow ratio', v: 1.6 },
   ];
-  const max = 8;
+  const max = 8; // Symmetric axis bound (+/- 8 cycles) for scaling bar widths around the 50% centerline
   return (
     <div>
       <p className="caption-2 text-faint">What moved the forecast, in cycles</p>
@@ -187,6 +198,7 @@ function WhyPanel() {
             <li key={r.s} className="grid grid-cols-[1fr_1.4fr_44px] items-center gap-4 sm:grid-cols-[176px_1fr_48px]">
               <span className="body-6 truncate text-muted">{r.s}</span>
               <span className="relative h-3">
+                {/* Zero baseline divider at 50% width */}
                 <span className="absolute inset-y-[-4px] left-1/2 w-px bg-line-strong" aria-hidden="true" />
                 <motion.span
                   className={`absolute top-0 h-3 rounded-sm ${r.v < 0 ? 'bg-warning/80' : 'bg-accent/80'}`}
@@ -209,8 +221,10 @@ function WhyPanel() {
   );
 }
 
+// Lookup table mapping tab IDs to their corresponding preview panel component
 const PANELS: Record<Id, () => React.ReactElement> = { life: LifePanel, risk: RiskPanel, where: WherePanel, why: WhyPanel };
 
+/** Interactive tabbed section demonstrating the four diagnostic outputs for a sample engine unit. */
 export default function Answers() {
   const [active, setActive] = useState<Id>('life');
   const reduce = useReducedMotion();
@@ -225,6 +239,7 @@ export default function Answers() {
         </SectionHead>
 
         <div className="mt-16 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12">
+          {/* Left column: vertical accordion tablist */}
           <Reveal className="lg:col-span-5">
             <div role="tablist" aria-label="The four answers" aria-orientation="vertical" className="flex flex-col gap-2">
               {QUESTIONS.map((q) => {
@@ -246,6 +261,7 @@ export default function Answers() {
                       <Icon size={20} weight={on ? 'fill' : 'regular'} className={on ? 'text-accent' : 'text-faint'} aria-hidden="true" />
                       <span className={`title-2 ${on ? 'text-ink' : 'text-muted group-hover:text-ink'}`}>{q.q}</span>
                     </span>
+                    {/* Smooth height expansion via CSS grid-template-rows 0fr -> 1fr */}
                     <span
                       className="grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       style={{ gridTemplateRows: on ? '1fr' : '0fr', opacity: on ? 1 : 0 }}
@@ -260,6 +276,7 @@ export default function Answers() {
             </div>
           </Reveal>
 
+          {/* Right column: animated tabpanel displaying the active Engine 07 diagnostic view */}
           <Reveal className="lg:col-span-7" delay={0.1}>
             <div
               id="answer-panel"

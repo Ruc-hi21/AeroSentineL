@@ -18,6 +18,7 @@ from src.explainability.sensor_names import SENSOR_INFO
 
 # The Windows registry can map .js to text/plain, which browsers refuse for ES modules.
 mimetypes.add_type("text/javascript", ".js")
+# Register the Three.js custom Streamlit component served from ./frontend.
 _component = components.declare_component(
     "aerosentinel_engine3d", path=str(Path(__file__).parent / "frontend")
 )
@@ -32,12 +33,14 @@ def _round(values, decimals):
 
 def twin_payload(result, unit, health, source=""):
     """Everything the 3D model needs to replay one unit's life, cycle by cycle."""
+    # Look up the component metadata and slice the selected unit's chronological history and latest summary row.
     spec = get(getattr(result, "component", None))
     hist = result.history[result.history["unit"] == unit].sort_values("cycle")
     row = result.units.set_index("unit").loc[unit]
     # Directed z-score vs. the healthy baseline: positive = drifting the way degradation pushes it.
     drift = health.sensor_deviation(hist).rolling(Z_SMOOTHING, min_periods=1).mean()
 
+    # Package each available channel's raw series and (if modelled) smoothed drift for the Three.js HUD and hotspots.
     sensors = []
     for key in spec.model_channels:
         if key not in hist:
@@ -53,6 +56,7 @@ def twin_payload(result, unit, health, source=""):
 
     factors = row.get("rul_factors")
     has = hist.columns
+    # Assemble the serializable scene payload consumed by the frontend replay timeline and sensor inspector.
     return {
         "id": f"{result.job_id}:{unit}",
         "component": spec.key,
@@ -89,4 +93,5 @@ def twin_payload(result, unit, health, source=""):
 
 def engine_twin(payload=None, mode="twin", height=820, key=None, component="turbofan"):
     """Render the 3D model. mode='hero' shows the component alone (no data, no HUD)."""
+    # Invoke the persistent custom component; returns the clicked sensor dict or None.
     return _component(mode=mode, height=height, payload=payload, key=key, component=component, default=None)

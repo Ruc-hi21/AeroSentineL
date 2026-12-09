@@ -33,11 +33,12 @@ from src.config import ROOT
 
 logger = logging.getLogger("aerosentinel")
 
-LOCAL_DB = ROOT / "data" / "history.db"
+LOCAL_DB = ROOT / "data" / "history.db"  # fallback SQLite path when DATABASE_URL is unset
 MAX_STORE_ROWS = 250_000  # bigger uploads are scored but not stored (a free Neon project holds 0.5 GB)
 CHUNK = 2_000  # rows per insert statement (7 parameters each; keeps under SQLite and Postgres limits)
 
-metadata = MetaData()
+metadata = MetaData()  # shared SQLAlchemy schema registry
+# Stores per-cycle raw channel readings as JSON keyed by (component, fleet, unit, cycle)
 readings = Table(
     "readings", metadata,
     Column("component", String(16), primary_key=True),
@@ -48,6 +49,7 @@ readings = Table(
     Column("source", String(255)),
     Column("stored_at", DateTime(timezone=True)),
 )
+# Append-only log of unit-level forecasts generated on each analysis run
 forecasts = Table(
     "forecasts", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
@@ -68,6 +70,7 @@ forecasts = Table(
 
 def _url(url):
     """SQLAlchemy URL. Neon hands out 'postgresql://...'; that needs the psycopg 3 driver named."""
+    # Normalize legacy Heroku/Neon scheme and force explicit psycopg v3 dialect
     if url.startswith("postgres://"):
         url = "postgresql://" + url[len("postgres://"):]
     if url.startswith("postgresql://"):
@@ -85,6 +88,8 @@ def _clean(value):
 
 
 class HistoryStore:
+    """Database wrapper for persisting and merging unit sensor histories and forecasts."""
+
     def __init__(self, url=None):
         url = url or os.environ.get("DATABASE_URL")
         if url:
@@ -94,6 +99,7 @@ class HistoryStore:
             LOCAL_DB.parent.mkdir(parents=True, exist_ok=True)
             self.backend = "Local file"
             self.engine = create_engine(f"sqlite:///{LOCAL_DB}")
+        # Ensure tables exist on first connection
         metadata.create_all(self.engine)
 
     # ---------- reading back ----------
@@ -105,6 +111,7 @@ class HistoryStore:
                 readings.c.component == component, readings.c.fleet == fleet, readings.c.unit.in_(units))).all()
         if not rows:
             return pd.DataFrame()
+        # SQLite may return JSON columns as raw strings while Postgres returns dicts
         return pd.DataFrame([{**(json.loads(d) if isinstance(d, str) else d), "unit": u, "cycle": c} for u, c, d in rows])
 
     def merge(self, df, component, fleet, columns):
@@ -122,6 +129,7 @@ class HistoryStore:
         for unit, piece in stored.groupby("unit"):
             new = df[key == unit]
             first_new = new["cycle"].min()
+            # Full or overlapping re-upload starting from the beginning: skip prepending stored rows
             if first_new <= piece["cycle"].min():
                 continue
             older = piece[piece["cycle"] < first_new]
@@ -157,6 +165,7 @@ class HistoryStore:
         """Store an analysed upload's readings (replacing the same cycles) and its forecasts. Returns rows stored."""
         now = datetime.now(UTC)
         stored = 0
+        # Store only sensor/setting values inside JSON payload; unit and cycle are primary key columns
         keep = [c for c in columns if c in df.columns and c not in ("unit", "cycle")]
         with self.engine.begin() as conn:
             if len(df) <= MAX_STORE_ROWS:
@@ -165,6 +174,7 @@ class HistoryStore:
                 rows = [{"component": component, "fleet": fleet, "unit": str(r["unit"]), "cycle": float(r["cycle"]),
                          "data": {c: _clean(r[c]) for c in keep}, "source": source, "stored_at": now}
                         for r in df.drop_duplicates(["unit", "cycle"], keep="last").to_dict("records")]
+                # Pick dialect-specific ON CONFLICT upsert helper
                 upsert = (pg_insert if conn.dialect.name == "postgresql" else sqlite_insert)(readings)
                 upsert = upsert.on_conflict_do_update(
                     index_elements=["component", "fleet", "unit", "cycle"],
@@ -182,7 +192,7 @@ class HistoryStore:
         return stored
 
 
-_stores = {}
+_stores = {}  # module-level cache keyed by DB URL/path to reuse connection pools
 
 
 def get_store(url=None):
@@ -198,4 +208,5 @@ def get_store(url=None):
 
 
 def local_path():
+    # Expose default SQLite database path for diagnostics and tests
     return Path(LOCAL_DB)

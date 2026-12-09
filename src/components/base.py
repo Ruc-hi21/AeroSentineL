@@ -17,6 +17,7 @@ import numpy as np
 
 @dataclass(frozen=True)
 class Channel:
+    # Immutable metadata describing a single measured, derived, or setting channel.
     key: str  # column name in the canonical table
     code: str  # short engineering symbol, e.g. "T50", "Cap", "RMSh"
     name: str  # compact name for tight layouts
@@ -49,6 +50,7 @@ class Diagnosis:
 
 @dataclass(frozen=True)
 class ComponentSpec:
+    # Central specification binding schemas, thresholds, profiles, and UI labels for one component type.
     key: str
     name: str  # "Turbofan engine"
     unit_title: str  # "Engine"
@@ -90,11 +92,13 @@ class ComponentSpec:
 
     @property
     def label_columns(self):
+        # Collect optional target, part-diagnosis, and grouping columns present in training files.
         return [*([self.target] if self.target else []), *(d.key for d in self.diagnosis),
                 *([self.group] if self.group else [])]
 
     @property
     def channel_keys(self):
+        # Keys of measured input channels only.
         return [c.key for c in self.channels]
 
     @property
@@ -109,10 +113,12 @@ class ComponentSpec:
 
     @property
     def upload_columns(self):
+        # External CSV/TXT column order expected in user uploads and raw splits.
         return [self.id_column, self.time_column, *self.settings, *self.channel_keys]
 
     @property
     def default_profile(self):
+        # First registered profile serves as fallback default for this component.
         return next(iter(self.profiles))
 
     def label(self, unit):
@@ -120,13 +126,16 @@ class ComponentSpec:
         return f"{self.unit_title} {self.unit_id(unit)}"
 
     def unit_id(self, unit):
+        # Format numeric unit id into display notation (e.g. Bearing 1_3 or Cell B0005).
         if self.key == "bearing":  # FEMTO test-bearing naming: condition _ index
             u = int(unit)
             return f"{u // 10}_{u % 10}"
         return f"{self.unit_prefix}{int(unit):0{self.unit_digits}d}"
 
     def module_name(self, key):
+        # Translate internal module key to human-readable module title.
         return dict(self.modules).get(key, key)
 
     def scale(self):
+        # Return setting_scale as a float NumPy array for distance calculations.
         return np.asarray(self.setting_scale, dtype=float)

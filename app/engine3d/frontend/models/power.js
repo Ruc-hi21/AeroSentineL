@@ -44,6 +44,7 @@ const pcbTex = () => canvasTexture(512, 256, (g, w, h) => {
   g.fillStyle = '#e6e8eb'; g.font = '600 22px sans-serif'; g.fillText('GATE DRIVER', 330, 40); g.font = '400 16px monospace'; g.fillText('AS-GD1 15V', 340, 64);
 });
 
+// Assembles the sectioned IGBT package stack (grease, baseplate, solder, DBC, dies, bond wires, frame, gate PCB) and 3-phase context.
 export function build() {
   const M = {
     sink: metal(0xa7b0ba, 0.4, 0.85), grease: new T.MeshStandardMaterial({ color: 0x8d949c, roughness: 0.9 }),
@@ -143,6 +144,7 @@ export function build() {
     view: { target: [0.4, -0.9, -2.6], dir: [0.55, 0.7, 1], twin: [4.6, 2.6], hero: [5.2, 3.0], min: 8 },
     groundY: Y.sink - 1.06,
     labels: { gate: [2.3, Y.base + 1.6, -0.5], die: [2.3, Y.die, 0.4], bond: [2.3, Y.die + 0.35, 0.0], thermal: [2.6, Y.sink - 0.3, 0] },
+    // Tints package layers by module drift, glows dies with pkg_temp/vce_on, and scales switching frequency with ice_on.
     apply({ modLevel, z, levels }) {
       const tint = (mats, mod, strength) => mats.forEach((mat) => {
         const lv = modLevel[mod];
@@ -158,6 +160,7 @@ export function build() {
       [M.igbt, M.diode].forEach((m) => { m.emissive.setRGB(1.0 * heat, 0.35 * heat, 0.08 * heat); m.emissiveIntensity = 1.4; });
       rate = 0.8 + Math.max(0, Math.min(1, (z.ice_on || 0) / 4)) * 0.6;
     },
+    // Applies vertical layer stack-up explode offsets, drives square-wave gate LED, and moves current pulses along bond-wire arcs.
     tick(dt, tsec, { reduced, explode }) {
       // Exploded view: each layer rises more than the one below it.
       for (const [name, g] of Object.entries(layers)) g.position.y = (RISE[name] ?? 0) * explode;

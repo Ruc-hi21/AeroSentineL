@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Plus } from '@phosphor-icons/react';
 import { Reveal, SectionHead } from './ui';
 
+// Static FAQ entries covering certification scope, supported hardware, file formats, and exports
 const FAQ = [
   {
     q: 'Is AeroSentinel a certified airworthiness tool?',
@@ -39,6 +40,7 @@ const FAQ = [
   },
 ];
 
+/** Single-open FAQ accordion section (defaults to the first item expanded). */
 export default function Faq() {
   const [open, setOpen] = useState<number | null>(0);
   return (
@@ -65,6 +67,7 @@ export default function Faq() {
                       className="flex w-full items-center justify-between gap-6 rounded-lg py-6 text-left"
                     >
                       <span className={`title-2 transition-colors duration-300 ${on ? 'text-ink' : 'text-muted hover:text-ink'}`}>{f.q}</span>
+                      {/* Rotate the '+' icon 45 degrees into an 'x' when expanded */}
                       <Plus
                         size={18}
                         className="shrink-0 text-faint transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -73,6 +76,7 @@ export default function Faq() {
                       />
                     </button>
                   </h3>
+                  {/* CSS grid row transition animates panel height without measuring DOM pixels */}
                   <div
                     id={`faq-${i}`}
                     role="region"
