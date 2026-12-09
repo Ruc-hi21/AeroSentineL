@@ -15,3 +15,6 @@ data/raw/*
 # Past-records database: the local fallback file and the Neon connection string
 data/history.db
 .streamlit/secrets.toml
+
+# Server settings for docker compose (copy .env.example to .env)
+.env

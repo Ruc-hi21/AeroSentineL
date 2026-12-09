@@ -1,0 +1,53 @@
+# AeroSentinel on one server: the landing site, the user console and the admin console.
+#
+#   cp .env.example .env      # then set DASHBOARD_URL (and DATABASE_URL if you use Neon)
+#   docker compose up -d --build
+#
+#   http://<server>          landing site
+#   http://<server>:8501     user console
+#   http://<server>:8502     admin console
+#
+# For HTTPS on your own domain, add the Caddy proxy (see DEPLOY.md):
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+
+x-console: &console
+  build: .
+  image: aerosentinel-console
+  restart: unless-stopped
+  volumes:
+    - records:/data   # past-records database when DATABASE_URL is empty
+
+# DATABASE_URL: a Neon / Postgres connection string from .env; empty = SQLite on the "records" volume.
+services:
+  dashboard:
+    <<: *console
+    environment:
+      APP: app/streamlit_app.py
+      PORT: "8501"
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/history.db}
+    ports:
+      - "8501:8501"
+
+  admin:
+    <<: *console
+    environment:
+      APP: app/admin_app.py
+      PORT: "8502"
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/history.db}
+    ports:
+      - "8502:8502"
+
+  landing:
+    build:
+      context: ./landing
+      args:
+        # Where "Try the demo" and "Sign in" send visitors: the public address of the user console.
+        NEXT_PUBLIC_DASHBOARD_URL: ${DASHBOARD_URL:?Set DASHBOARD_URL in .env, e.g. http://203.0.113.10:8501}
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost}
+    image: aerosentinel-landing
+    restart: unless-stopped
+    ports:
+      - "80:80"
+
+volumes:
+  records:
