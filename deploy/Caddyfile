@@ -1,0 +1,14 @@
+# One domain per app. Caddy gets and renews the certificates and proxies Streamlit's websockets.
+
+{$SITE_DOMAIN} {
+	encode gzip
+	reverse_proxy landing:80
+}
+
+{$APP_DOMAIN} {
+	reverse_proxy dashboard:8501
+}
+
+{$ADMIN_DOMAIN} {
+	reverse_proxy admin:8502
+}

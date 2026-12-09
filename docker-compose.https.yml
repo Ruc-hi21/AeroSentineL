@@ -1,0 +1,35 @@
+# HTTPS on your own domain with automatic Let's Encrypt certificates (Caddy).
+# Use together with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+#
+# Needs in .env: SITE_DOMAIN, APP_DOMAIN, ADMIN_DOMAIN (DNS A records pointing at the server),
+# and DASHBOARD_URL=https://<APP_DOMAIN>. Only ports 80 and 443 stay open; the services are reached through Caddy.
+
+services:
+  dashboard:
+    ports: !reset []
+  admin:
+    ports: !reset []
+  landing:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [landing, dashboard, admin]
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env}
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in .env}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?Set ADMIN_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

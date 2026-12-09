@@ -1,0 +1,10 @@
+node_modules
+.next
+.next-dev
+.next-dev-alt
+out
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.*
+Dockerfile

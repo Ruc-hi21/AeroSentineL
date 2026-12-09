@@ -9,13 +9,21 @@ import gsap from 'gsap';
 /* A procedurally built two spool turbofan, sectioned to show the gas path.
    Built along +Y, then turned so the inlet faces the viewer's right. */
 
-// Mutable animation state shared across Three.js useFrame callbacks without triggering React re-renders
-type Shared = { assemble: { p: number }; scroll: { p: number }; reduce: boolean };
+export type Shared = {
+  assemble: { p: number };
+  scroll: { p: number };
+  reduce: boolean;
+  /** Hold a fixed pose (ignore pointer and scroll), for when another scene drives the camera */
+  steady?: boolean;
+  /** Sensor labels may show; flip off to hide them */
+  labels?: { on: boolean };
+  /** Exact root rotation (radians), overriding the default three-quarter pose */
+  pose?: { x: number; y: number };
+};
 
 const CUT_START = 0;
 const CUT_LENGTH = Math.PI * 1.5; // leaves the upper quadrant facing the camera open
 
-/** Builds a LatheGeometry from [radius, y] profile points, optionally cut open by 90 degrees. */
 function lathe(points: [number, number][], segments = 96, full = false) {
   const g = new THREE.LatheGeometry(
     points.map(([r, y]) => new THREE.Vector2(r, y)),
@@ -27,7 +35,6 @@ function lathe(points: [number, number][], segments = 96, full = false) {
   return g;
 }
 
-// Closed 2D cross-section profiles [radius, y] for outer fan nacelle and inner core cowl
 const NACELLE: [number, number][] = [
   [1.2, 2.96], [1.29, 2.84], [1.34, 2.5], [1.34, 1.7], [1.28, 0.9], [1.15, 0.22],
   [1.1, 0.22], [1.2, 0.9], [1.25, 1.7], [1.24, 2.5], [1.17, 2.82], [1.16, 2.92], [1.2, 2.96],
@@ -37,7 +44,6 @@ const CORE: [number, number][] = [
   [0.46, -1.72], [0.59, -1.1], [0.71, 0.2], [0.73, 1.3], [0.66, 2.02], [0.7, 2.02],
 ];
 
-/** Instanced rotor stage (blades + central hub) rotating continuously around the engine axis. */
 function BladeRing({
   y, hub, tip, count, chord, twist, color, metal = 0.9, rough = 0.28, speed, phase = 0,
 }: {
@@ -48,7 +54,6 @@ function BladeRing({
   const group = useRef<THREE.Group>(null);
   const span = tip - hub;
 
-  // Populate instance transforms radially around the hub with blade pitch twist
   useLayoutEffect(() => {
     const m = ref.current;
     if (!m) return;
@@ -65,7 +70,6 @@ function BladeRing({
     m.instanceMatrix.needsUpdate = true;
   }, [count, hub, span, twist, phase]);
 
-  // Spin the rotor stage each frame (negative speed yields counter-rotating HP spool)
   useFrame((_, dt) => {
     if (group.current) group.current.rotation.y += dt * speed;
   });
@@ -93,7 +97,6 @@ function Part({ offset, shared, children }: { offset: number; shared: Shared; ch
   return <group ref={ref}>{children}</group>;
 }
 
-// Gas-path sensor station markers placed inside the cutaway quadrant
 type Station = { id: string; label: string; value: string; y: number; r: number; tone: 'healthy' | 'degrading' | 'warning'; down?: boolean };
 const STATIONS: Station[] = [
   { id: 'T2', label: 'Fan inlet', value: '+0.2σ', y: 2.78, r: 0.92, tone: 'healthy' },
@@ -103,20 +106,18 @@ const STATIONS: Station[] = [
 ];
 const TONE: Record<Station['tone'], string> = { healthy: '#198038', degrading: '#9a7200', warning: '#c24e00' };
 
-/** 3D sensor probes with Drei <Html> callout pills that fade in once assembly exceeds 92%. */
 function Stations({ shared }: { shared: Shared }) {
   // inside the open quadrant: between local -X and +Z
   const dir = useMemo(() => new THREE.Vector2(-0.62, 0.78).normalize(), []);
   const [show, setShow] = useState(false);
   useFrame(() => {
-    const s = shared.assemble.p > 0.92;
+    const s = shared.assemble.p > 0.92 && (shared.labels?.on ?? true);
     if (s !== show) setShow(s);
   });
   return (
     <>
       {STATIONS.map((s) => (
         <group key={s.id} position={[dir.x * s.r, s.y, dir.y * s.r]}>
-          {/* Glowing station dot anchored on the engine cutaway */}
           <mesh>
             <sphereGeometry args={[0.035, 16, 16]} />
             <meshBasicMaterial color={TONE[s.tone]} toneMapped={false} />
@@ -140,8 +141,7 @@ function Stations({ shared }: { shared: Shared }) {
   );
 }
 
-/** Assembled two-spool turbofan model responding to pointer parallax, hero scroll progress, and combustor pulse. */
-function Engine({ shared }: { shared: Shared }) {
+export function Engine({ shared }: { shared: Shared }) {
   const root = useRef<THREE.Group>(null);
   const glow = useRef<THREE.MeshStandardMaterial>(null);
   const nacelle = useMemo(() => lathe(NACELLE), []);
@@ -154,23 +154,24 @@ function Engine({ shared }: { shared: Shared }) {
     if (!g) return;
     const k = 1 - Math.exp(-dt * 2.6); // damped follow: momentum, not a hard lock
     const s = shared.scroll.p;
-    const ty = -0.62 + state.pointer.x * 0.28 + s * 0.9;
-    const tx = 0.16 - state.pointer.y * 0.1 + s * 0.1;
-    g.rotation.y += (ty - g.rotation.y) * k;
-    g.rotation.x += (tx - g.rotation.x) * k;
+    const ty = shared.pose ? shared.pose.y : shared.steady ? -0.62 : -0.62 + state.pointer.x * 0.28 + s * 0.9;
+    const tx = shared.pose ? shared.pose.x : shared.steady ? 0.16 : 0.16 - state.pointer.y * 0.1 + s * 0.1;
+    if (shared.pose) g.rotation.set(tx, ty, 0);
+    else {
+      g.rotation.y += (ty - g.rotation.y) * k;
+      g.rotation.x += (tx - g.rotation.x) * k;
+    }
     if (glow.current) glow.current.emissiveIntensity = 1.6 + Math.sin(state.clock.elapsedTime * 2.2) * 0.5;
   });
 
   return (
     <group ref={root}>
-      {/* Rotate -90 deg on Z so +Y build axis points right toward the viewer's inlet */}
       <group rotation={[0, 0, -Math.PI / 2]} position={[-0.85, 0, 0]}>
         {/* Fan cowl, sectioned */}
         <Part offset={0.7} shared={shared}>
           <mesh geometry={nacelle}>
             <meshStandardMaterial color="#c3c8cf" metalness={0.88} roughness={0.3} side={THREE.DoubleSide} />
           </mesh>
-          {/* Full-360 subtle wireframe silhouette showing the missing cutaway quadrant */}
           <mesh geometry={ghost}>
             <meshBasicMaterial color="#3fa2ff" wireframe transparent opacity={0.07} />
           </mesh>
@@ -208,7 +209,6 @@ function Engine({ shared }: { shared: Shared }) {
             <torusGeometry args={[0.4, 0.085, 24, 96, CUT_LENGTH]} />
             <meshStandardMaterial ref={glow} color="#3a1d0e" emissive="#ff7a2b" emissiveIntensity={1.6} roughness={0.5} toneMapped={false} />
           </mesh>
-          {/* Central drive shaft connecting fan/LP and HP spools */}
           <mesh position={[0, 0.45, 0]}>
             <cylinderGeometry args={[0.05, 0.05, 4.4, 16]} />
             <meshStandardMaterial color="#7a8089" metalness={0.9} roughness={0.3} />
@@ -223,7 +223,6 @@ function Engine({ shared }: { shared: Shared }) {
           {[-0.72, -0.9, -1.08, -1.26].map((y, i) => (
             <BladeRing key={y} y={y} hub={0.28} tip={0.5 + i * 0.03} count={44} chord={0.08} twist={-0.55} color="#9a8a7c" rough={0.36} speed={6 * spin} phase={i * 0.12} />
           ))}
-          {/* Exhaust tailcone */}
           <mesh position={[0, -1.98, 0]} rotation={[Math.PI, 0, 0]}>
             <coneGeometry args={[0.3, 0.95, 48]} />
             <meshStandardMaterial color="#4a4f57" metalness={0.8} roughness={0.35} />
@@ -256,8 +255,7 @@ function Rig() {
   return null;
 }
 
-/** React Three Fiber canvas hosting the procedural 3D turbofan and studio lighting environment. */
-export default function EngineScene({ scroll }: { scroll: { p: number } }) {
+export default function EngineScene({ scroll, start = true }: { scroll: { p: number }; start?: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
   const shared = useMemo<Shared>(() => {
@@ -267,12 +265,12 @@ export default function EngineScene({ scroll }: { scroll: { p: number } }) {
 
   // The hero's one authored moment: the engine assembles from an exploded view.
   useEffect(() => {
-    if (shared.reduce) return;
-    const t = gsap.to(shared.assemble, { p: 1, duration: 2.4, delay: 0.35, ease: 'expo.out' });
+    if (shared.reduce || !start) return;
+    const t = gsap.to(shared.assemble, { p: 1, duration: 2.6, delay: 0.1, ease: 'expo.out' });
     return () => {
       t.kill();
     };
-  }, [shared]);
+  }, [shared, start]);
 
   // Stop rendering when the hero is off screen
   useEffect(() => {
@@ -295,7 +293,6 @@ export default function EngineScene({ scroll }: { scroll: { p: number } }) {
         <directionalLight position={[3, 5, 6]} intensity={1.6} />
         <directionalLight position={[-6, 2, -4]} intensity={2.2} color="#3fa2ff" />
         <pointLight position={[0, -2, 3]} intensity={6} distance={7} color="#ff7a2b" />
-        {/* Single-frame baked studio reflections using Lightformer strips */}
         <Environment resolution={256} frames={1}>
           <Lightformer form="rect" intensity={2.2} position={[0, 4, 2]} scale={[10, 1.6, 1]} />
           <Lightformer form="rect" intensity={1.2} position={[-5, 0, 1]} rotation={[0, Math.PI / 2, 0]} scale={[8, 2, 1]} />

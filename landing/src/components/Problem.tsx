@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { Reveal, SectionHead } from './ui';
+import Tilt from './Tilt';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -73,7 +74,8 @@ export default function Problem() {
         </div>
 
         <Reveal className="lg:col-span-7" delay={0.1}>
-          <div ref={root} className="rounded-2xl border border-line bg-surface p-4 sm:p-6">
+          <Tilt max={5}>
+          <div ref={root} className="rounded-2xl border border-line bg-surface p-4 shadow-[0_30px_60px_-36px_rgb(0_0_0/0.35)] sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-4">
               <span className="title-4 text-ink">HPC outlet temperature, drift from healthy</span>
               <span className="caption-5 text-faint">Illustrative unit</span>
@@ -101,7 +103,7 @@ export default function Problem() {
               <rect className="flag-zone" x={x(FLAG)} y={PAD_T} width={x(FAIL) - x(FLAG)} height={H - PAD_T - PAD_B} fill="#0b6fe0" opacity={0.1} />
               <line x1={x(FLAG)} x2={x(FLAG)} y1={PAD_T} y2={H - PAD_B} stroke="#0b6fe0" strokeWidth={1.5} className="flag-label" />
               <g className="flag-label">
-                <rect x={x(FLAG) - 158} y={PAD_T + 6} width={150} height={40} rx={6} fill="#ffffff" stroke="#0b6fe0" strokeOpacity={0.6} />
+                <rect x={x(FLAG) - 158} y={PAD_T + 6} width={150} height={40} rx={6} fill="#fdfbf7" stroke="#0b6fe0" strokeOpacity={0.6} />
                 <text x={x(FLAG) - 148} y={PAD_T + 22} fill="#0b6fe0" fontSize={11} fontWeight={600}>AeroSentinel flags it</text>
                 <text x={x(FLAG) - 148} y={PAD_T + 38} fill="#52525b" fontSize={11}>30 cycles before failure</text>
               </g>
@@ -126,6 +128,7 @@ export default function Problem() {
               </g>
             </svg>
           </div>
+          </Tilt>
         </Reveal>
       </div>
     </section>

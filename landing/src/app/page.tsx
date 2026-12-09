@@ -1,33 +1,36 @@
 import Nav from '@/components/Nav';
-import Hero from '@/components/Hero';
+import SkyHero from '@/components/SkyHero';
+import SmoothScroll from '@/components/SmoothScroll';
+
 import Problem from '@/components/Problem';
 import Answers from '@/components/Answers';
 import Tagline from '@/components/Tagline';
 import HowItWorks from '@/components/HowItWorks';
-import Components from '@/components/Components';
+import ComponentShowcase from '@/components/ComponentShowcase';
 import ConsoleShowcase from '@/components/ConsoleShowcase';
 import Evaluation from '@/components/Evaluation';
 import Faq from '@/components/Faq';
-import Footer, { FinalCta } from '@/components/Footer';
+import Footer from '@/components/Footer';
+import SkyOutro from '@/components/SkyOutro';
 
-/** Primary landing page assembling all marketing, interactive demo, evaluation, and FAQ sections in scroll order. */
 export default function Home() {
   return (
     <>
-      {/* Fixed floating top navigation bar */}
+
+      <SmoothScroll />
       <Nav />
-      {/* Target anchor (#main) for the skip-to-content accessibility link */}
       <main id="main">
-        <Hero />
+        <SkyHero />
+
         <Problem />
         <Answers />
         <Tagline />
         <HowItWorks />
-        <Components />
+        <ComponentShowcase />
         <ConsoleShowcase />
         <Evaluation />
         <Faq />
-        <FinalCta />
+        <SkyOutro />
       </main>
       <Footer />
     </>

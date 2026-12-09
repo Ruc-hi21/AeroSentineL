@@ -10,11 +10,12 @@
 /* Design tokens registered with Tailwind's @theme directive */
 @theme {
   /* Surfaces: flat, never gradients */
-  --color-base: #ffffff;
-  --color-surface: #f7f7f8;
-  --color-raised: #efeff1;
-  --color-line: #e4e4e7;
-  --color-line-strong: #d4d4d8;
+  --color-base: #f7f2ea;  /* cloud cream: a warm off-white that matches the golden-hour sky */
+  --color-card: #fdfbf7;
+  --color-surface: #f0e9de;
+  --color-raised: #e8dfd2;
+  --color-line: #e2d8c9;
+  --color-line-strong: #d0c3b0;
 
   /* Ink */
   --color-ink: #0a0a0a;
@@ -72,10 +73,10 @@ body {
 
 /* Browser surfaces carry the design too: selection tint, scrollbars, focus ring, caret, and link underlines */
 ::selection { background: rgb(11 111 224 / 0.16); color: #0a0a0a; }
-* { scrollbar-color: #d4d4d8 #ffffff; scrollbar-width: thin; }
+* { scrollbar-color: #d0c3b0 #f7f2ea; scrollbar-width: thin; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: #ffffff; }
-::-webkit-scrollbar-thumb { background: #d4d4d8; border: 2px solid #ffffff; border-radius: 8px; }
+::-webkit-scrollbar-track { background: #f7f2ea; }
+::-webkit-scrollbar-thumb { background: #d0c3b0; border: 2px solid #f7f2ea; border-radius: 8px; }
 ::-webkit-scrollbar-thumb:hover { background: #a1a1aa; }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; border-radius: 6px; }
 input, textarea { caret-color: var(--color-accent); }
@@ -198,7 +199,7 @@ p, li, dd { text-wrap: pretty; }
 .station {
   display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
   padding: 4px 8px; border-radius: 6px;
-  background: rgb(255 255 255 / 0.9); border: 1px solid #d4d4d8; box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.12);
+  background: rgb(253 251 247 / 0.92); border: 1px solid #d0c3b0; box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.12);
   font-size: 0.75rem; line-height: 1rem; color: #0a0a0a;
   transform: translate(56%, -130%);
   opacity: 0; filter: blur(4px);
@@ -236,3 +237,176 @@ p, li, dd { text-wrap: pretty; }
 .prose-legal ul { list-style: disc; padding-left: 20px; }
 /* Alternate offset for lower engine sensor station callouts */
 .station[data-side="down"] { transform: translate(40%, 70%); }
+
+/* ───────────────────────── Sky hero (opening + dive) ───────────────────────── */
+html[data-intro="play"] { overflow: hidden; }
+/* the nav waits for the title */
+html[data-intro="play"] nav[aria-label="Main"] { opacity: 0; transform: translateY(-12px); }
+nav[aria-label="Main"] { transition: opacity 700ms var(--ease-out), transform 700ms var(--ease-out), background-color 500ms var(--ease-out), border-color 500ms var(--ease-out); }
+
+.sky-canvas { opacity: 0; animation: sky-in 900ms var(--ease-out) 80ms forwards; }
+@keyframes sky-in { to { opacity: 1; } }
+
+/* low sun: a soft vertical shaft and a warm bloom, like light through haze */
+.sky-shaft {
+  background:
+    radial-gradient(40% 55% at 50% 26%, rgb(255 226 180 / 0.32), transparent 70%),
+    linear-gradient(90deg, transparent 46%, rgb(255 236 205 / 0.16) 50%, transparent 54%);
+  /* plain alpha: a blend mode here would recomposite over the 3D canvas every frame */
+}
+.sky-vignette {
+  background:
+    radial-gradient(46% 30% at 50% 48%, rgb(70 34 30 / 0.34), transparent 100%),
+    radial-gradient(120% 90% at 50% 40%, transparent 55%, rgb(40 20 50 / 0.35) 100%);
+}
+
+.sky-kicker { font-size: 11px; letter-spacing: 0.55em; text-transform: uppercase; color: rgb(255 255 255 / 0.92); margin-bottom: 22px; padding-left: 0.55em; }
+.sky-title {
+  font-size: clamp(3rem, 12.5vw, 11.5rem); line-height: 0.9; font-weight: 600; letter-spacing: -0.045em;
+  color: #fffaf3; text-shadow: 0 2px 2px rgb(90 40 20 / 0.12), 0 8px 50px rgb(110 50 20 / 0.45);
+}
+.sky-kicker { text-shadow: 0 1px 12px rgb(90 40 20 / 0.6); }
+.sky-sub { margin-top: 22px; color: rgb(255 255 255 / 0.9); text-shadow: 0 2px 20px rgb(120 60 20 / 0.4); }
+.sky-ghost { color: #fff; border: 1px solid rgb(255 255 255 / 0.5); background: rgb(255 255 255 / 0.1); backdrop-filter: blur(10px); }
+@media (hover: hover) and (pointer: fine) { .sky-ghost:hover { background: rgb(255 255 255 / 0.2); } }
+
+/* letters arrive one by one after the flash */
+.sky-kicker span, .sky-title span { display: inline-block; opacity: 0; transform: translateY(0.4em); filter: blur(8px);
+  transition: opacity 900ms var(--ease-out), transform 1100ms var(--ease-out), filter 900ms var(--ease-out); }
+.sky-title span { transform: translateY(0.35em) scale(1.15); }
+.sky-sub, .sky-cta { opacity: 0; transform: translateY(16px); transition: opacity 900ms var(--ease-out) 0.75s, transform 900ms var(--ease-out) 0.75s; }
+.sky-hero[data-phase="shown"] .sky-kicker span,
+.sky-hero[data-phase="shown"] .sky-title span { opacity: 1; transform: none; filter: blur(0); }
+.sky-hero[data-phase="shown"] .sky-sub, .sky-hero[data-phase="shown"] .sky-cta { opacity: 1; transform: none; }
+.sky-hint { opacity: 0; transition: opacity 800ms var(--ease-out) 1.4s; }
+.sky-hero[data-phase="shown"] .sky-hint { opacity: 1; }
+.sky-hint-line { width: 1px; height: 40px; background: linear-gradient(to bottom, rgb(255 255 255 / 0.9), transparent); animation: hint 1.8s var(--ease-out) infinite; transform-origin: top; }
+@keyframes hint { 0% { transform: scaleY(0); opacity: 1; } 70% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+
+/* the boom: a warm white flash that clears onto the title */
+.sky-flash { opacity: 0; background: radial-gradient(circle at 50% 50%, #ffffff 0%, #fff6e8 45%, #ffe4c4 100%); }
+.sky-hero[data-phase="boom"] .sky-flash { opacity: 1; transition: opacity 120ms cubic-bezier(0.2, 0, 0, 1); }
+.sky-hero[data-phase="shown"] .sky-flash { opacity: 0; transition: opacity 1000ms var(--ease-out); }
+
+.sky-skip {
+  position: absolute; right: 20px; bottom: 20px; padding: 8px 14px; border-radius: 999px; z-index: 5;
+  color: #fff; border: 1px solid rgb(255 255 255 / 0.4); background: rgb(255 255 255 / 0.12); backdrop-filter: blur(8px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky-kicker span, .sky-title span, .sky-sub, .sky-cta, .sky-hint { transition: none; }
+  .sky-canvas { animation: none; opacity: 1; }
+}
+
+/* ───────────────────────── Depth on scroll ───────────────────────── */
+html.lenis-on { scroll-behavior: auto; }
+.lenis.lenis-stopped { overflow: hidden; }
+
+/* Tagline words tip up out of the page as they light */
+.tw { display: inline-block; transform: perspective(600px) rotateX(55deg) translateY(0.25em); transform-origin: 50% 100%; opacity: 0.35;
+  transition: color 600ms var(--ease-out), transform 700ms var(--ease-out), opacity 600ms var(--ease-out); }
+.tw.on { transform: perspective(600px) rotateX(0) translateY(0); opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .tw { transform: none; opacity: 1; } }
+
+/* ───────────────────────── Answers: the turning cube ───────────────────────── */
+.cube-face {
+  background: var(--color-card); border: 1px solid var(--color-line); border-radius: 20px; padding: 24px;
+  box-shadow: 0 40px 80px -40px rgb(10 20 40 / 0.35), 0 1px 0 rgb(255 255 255) inset;
+  margin-bottom: 16px;
+}
+@media (min-width: 1024px) {
+  .cube-stage { perspective: 2000px; height: 600px; display: flex; align-items: center; justify-content: center; }
+  .cube-pivot { --r: 290px; width: 580px; height: 540px; position: relative; transform-style: preserve-3d; transform: translateZ(calc(var(--r) * -1)); }
+  .cube-ring { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
+  .cube-face {
+    position: absolute; inset: 0; margin: 0; overflow: hidden; backface-visibility: hidden;
+    transform: rotateY(calc(var(--i) * 90deg)) translateZ(var(--r));
+  }
+  .cube-shadow {
+    position: absolute; left: 50%; bottom: -10px; width: 520px; height: 60px; margin-left: -260px;
+    background: radial-gradient(closest-side, rgb(10 30 60 / 0.35), transparent); filter: blur(8px);
+  }
+}
+@media (max-width: 1023px) { .cube-shadow { display: none; } }
+
+/* ───────────────────────── How it works: the depth tunnel ───────────────────────── */
+.tunnel { height: 400px; perspective: 1100px; perspective-origin: 50% 30%; }
+.runway {
+  position: absolute; left: -30%; right: -30%; bottom: 20px; height: 520px;
+  transform: rotateX(78deg); transform-origin: 50% 100%;
+  background-image:
+    linear-gradient(to right, rgb(11 111 224 / 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(11 111 224 / 0.22) 1px, transparent 1px);
+  background-size: 70px 70px;
+  mask-image: linear-gradient(to top, black 10%, transparent 85%);
+}
+.tunnel-stage { position: absolute; inset: 0 0 48px; transform-style: preserve-3d; display: grid; place-items: center; }
+.tunnel-step {
+  grid-area: 1 / 1; width: min(760px, 100%); padding: 32px; border-radius: 24px;
+  background: rgb(253 251 247 / 0.94); border: 1px solid var(--color-line);
+  box-shadow: 0 50px 90px -40px rgb(10 30 60 / 0.4); backdrop-filter: blur(6px);
+}
+.tunnel-dot { width: 10px; height: 10px; border-radius: 99px; background: var(--color-line-strong); transform: scale(0.7); }
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) { .tunnel-list { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; } }
+@media (max-width: 1023px), (prefers-reduced-motion: reduce) { .tunnel { display: none !important; } }
+
+/* ───────────────────────── Components: 3D coverflow ───────────────────────── */
+.flow { perspective: 1600px; }
+.flow-track { display: flex; gap: 28px; padding: 24px 16px 40px; overflow-x: auto; scroll-snap-type: x mandatory; transform-style: preserve-3d; }
+.flow-card { flex: 0 0 min(82vw, 440px); scroll-snap-align: center; transform-style: preserve-3d; }
+.flow-inner {
+  display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 22px;
+  background: var(--color-surface); border: 1px solid var(--color-line);
+  box-shadow: 0 50px 80px -40px rgb(10 30 60 / 0.45); will-change: transform;
+}
+@media (hover: hover) and (pointer: fine) { .flow-inner:hover .zoom-img { transform: scale(1.04); } }
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .flow-track { overflow: visible; padding: 24px 0 40px; width: max-content; }
+  .flow-card { flex-basis: 400px; }
+  .flow-media { aspect-ratio: 16 / 9; }
+}
+
+/* ───────────────────────── Component showcase (dark stage, exploded layers) ───────────────────────── */
+.show-glow {
+  background:
+    radial-gradient(40% 50% at 68% 55%, rgb(255 122 43 / 0.16), transparent 70%),
+    radial-gradient(50% 60% at 75% 40%, rgb(63 162 255 / 0.12), transparent 70%);
+}
+.show-title { font-size: clamp(2.5rem, 6vw, 5.25rem); line-height: 0.95; font-weight: 600; letter-spacing: -0.04em; }
+.show-chapter > * { animation: chapter-in 900ms var(--ease-out) both; }
+.show-chapter > *:nth-child(2) { animation-delay: 60ms; }
+.show-chapter > *:nth-child(3) { animation-delay: 120ms; }
+.show-chapter > *:nth-child(4) { animation-delay: 180ms; }
+.show-chapter > *:nth-child(5) { animation-delay: 240ms; }
+@keyframes chapter-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+
+.layer-tag {
+  display: flex; align-items: baseline; gap: 10px; white-space: nowrap; padding-left: 64px; position: relative;
+  transform: translateY(-50%); opacity: 0; transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out);
+  color: #fff; font-size: 13px;
+}
+.layer-tag::before { content: ""; position: absolute; left: 0; top: 50%; width: 52px; height: 1px; background: linear-gradient(90deg, rgb(255 122 43 / 0.9), rgb(255 255 255 / 0.35)); }
+.layer-tag::after { content: ""; position: absolute; left: -3px; top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 99px; background: #ff7a2b; box-shadow: 0 0 10px #ff7a2b; }
+.layer-tag[data-show="true"] { opacity: 1; transform: translate(6px, -50%); }
+.layer-num { color: #ff9a5a; font-size: 11px; }
+.layer-name { font-weight: 600; }
+.layer-note { color: rgb(255 255 255 / 0.55); font-size: 12px; }
+@media (max-width: 767px) { .layer-note { display: none; } .layer-tag { padding-left: 34px; } .layer-tag::before { width: 26px; } }
+@media (prefers-reduced-motion: reduce) { .show-chapter > * { animation: none; } }
+
+/* engine tour labels on the light studio */
+.layer-tag-light { color: var(--color-ink); }
+.layer-tag-light .layer-note { color: var(--color-muted); }
+.layer-tag-light .layer-num { color: var(--color-accent); }
+.layer-tag-light::before { background: linear-gradient(90deg, rgb(11 111 224 / 0.9), rgb(10 10 10 / 0.25)); }
+.layer-tag-light::after { background: var(--color-accent); box-shadow: 0 0 10px rgb(11 111 224 / 0.6); }
+/* rising labels: a short vertical leader up from the module, text above it */
+.layer-tag-up { padding-left: 0; padding-bottom: 46px; flex-direction: column; align-items: flex-start; gap: 0; transform: translate(-6px, -100%); }
+.layer-tag-up::before { left: 6px; top: auto; bottom: 0; width: 1px; height: 40px; background: linear-gradient(0deg, rgb(11 111 224 / 0.9), rgb(11 111 224 / 0.1)); }
+.layer-tag-up::after { left: 3px; top: auto; bottom: -3px; }
+.layer-tag-up[data-show="true"] { transform: translate(-6px, calc(-100% - 6px)); }
+.layer-tag-up .layer-note { font-size: 11px; }
+/* narrow screens: the tour copy sits low over a soft cream fade, the engine stays clear above */
+@media (max-width: 1023px) {
+  .tour-copy::before { content: ""; position: absolute; inset: auto 0 0 0; height: 62%; background: linear-gradient(to top, rgb(247 242 234 / 0.95) 35%, transparent); max-width: none; width: 100vw; opacity: var(--tour-scrim, 0); transition: opacity 400ms; }
+  .sky-hero[data-tour="on"] .tour-copy::before { --tour-scrim: 1; }
+}

@@ -1,0 +1,30 @@
+# Keep the Streamlit image small and free of secrets.
+.git
+.gitignore
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.claude
+
+# Secrets: pass DATABASE_URL as an environment variable instead.
+.env
+.env.*
+.streamlit/secrets.toml
+
+# Not used by the consoles
+landing
+video
+tests
+training
+index.html
+package.json
+vite.config.js
+node_modules
+assets/screenshot_*.png
+data/raw/*
+data/history.db
+Dockerfile
+docker-compose*.yml
+deploy
+DEPLOY.md
