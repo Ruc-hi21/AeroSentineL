@@ -65,3 +65,22 @@ def test_without_a_store_nothing_is_recorded():
     # Omitting store leaves result.records as None (stateless analysis mode).
     full_df, _, _ = _split(PIECES[0][0])
     assert analyze(full_df, name=PIECES[0][0], component="turbofan").records is None
+
+
+@pytest.mark.parametrize("name", ["FD004_engine_232_healthy.txt", "PCOE_cell_006_healthy.csv", "FEMTO_gearbox_024_healthy.csv"])
+def test_single_row_continues_its_stored_unit(store, name):
+    """One new row is too short to recognise, but its unit is on record: it gets that unit's model and history."""
+    df = read_sensor_file(SAMPLES_DIR / name)
+    full = analyze(df, name=name)
+    analyze(df.iloc[:-1], name=name, store=store)
+    one = analyze(df.iloc[-1:], name="new_row" + name[-4:], store=store)  # no profile hint in the name
+
+    assert one.status != "FAILED", one.error
+    assert (one.component, one.subset) == (full.component, full.subset)
+    assert one.profile["reason"] == "continues the stored records of these units"
+    assert one.units.iloc[0]["predicted_rul"] == pytest.approx(full.units.iloc[0]["predicted_rul"])
+
+
+def test_single_row_without_records_is_not_guessed(store):
+    df = read_sensor_file(SAMPLES_DIR / PIECES[0][0])
+    assert analyze(df.iloc[-1:], name="new_row.txt", store=store).status == "FAILED"

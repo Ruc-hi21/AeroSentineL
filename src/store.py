@@ -114,6 +114,17 @@ class HistoryStore:
         # SQLite may return JSON columns as raw strings while Postgres returns dicts
         return pd.DataFrame([{**(json.loads(d) if isinstance(d, str) else d), "unit": u, "cycle": c} for u, c, d in rows])
 
+    def on_record(self, units):
+        """Where these unit ids are stored: component, fleet, unit, first stored cycle, last stored time."""
+        units = [str(u) for u in units]
+        with self.engine.connect() as conn:
+            rows = conn.execute(select(readings.c.component, readings.c.fleet, readings.c.unit,
+                                       func.min(readings.c.cycle).label("first_cycle"),
+                                       func.max(readings.c.stored_at).label("stored_at"))
+                                .where(readings.c.unit.in_(units))
+                                .group_by(readings.c.component, readings.c.fleet, readings.c.unit)).mappings().all()
+        return pd.DataFrame([dict(r) for r in rows])
+
     def merge(self, df, component, fleet, columns):
         """The upload joined to each unit's stored readings, and what was joined.
 

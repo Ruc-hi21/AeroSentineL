@@ -132,6 +132,17 @@ def _schema_component(df):
     return best.key if cols & set(best.channel_keys) else None
 
 
+FEW_ROWS = 5  # below this a file has no data pattern to recognise (e.g. one new reading), so its layout decides
+
+
+def _layout_component(df):
+    """The one component whose complete documented column layout the file has, or None. Used only for files too
+    short to fingerprint: every column of the layout must be present, so an unrelated table is still rejected."""
+    cols = set(df.columns)
+    matches = [s.key for s in COMPONENTS.values() if set(s.upload_columns) <= cols]
+    return matches[0] if len(matches) == 1 else None
+
+
 def _recognise(result, df, component, subset, version):
     """Decide the component. An explicit subset or component wins, but the model's view is still recorded."""
     router = load_router(version)
@@ -146,6 +157,14 @@ def _recognise(result, df, component, subset, version):
             chosen = _schema_component(df)
             if chosen is None:
                 raise UnknownComponentError("Could not tell which component this data comes from.")
+        elif routing["component"] is None and len(df) < FEW_ROWS and _layout_component(df):
+            # Recognised by layout, but a forecast from so few readings would be a guess: ask for the history.
+            spec = COMPONENTS[_layout_component(df)]
+            rows = f"{len(df)} row{'s' if len(df) != 1 else ''}"
+            raise InvalidDataError(
+                f"This looks like {spec.name} data, but it has only {rows}: too few to forecast from. "
+                f"Upload this {spec.unit_title.lower()}'s earlier readings first (for the samples, the "
+                f"'_1_history' file); this file is then joined to them.")
         elif routing["component"] is None:
             # Router ran but either predicted unknown or fell below confidence threshold
             raise UnknownComponentError(
@@ -173,6 +192,33 @@ def _choose_profile(spec, df, name, version):
         if same_kind:
             subset, reason = same_kind[0], f"{reason}; {subset} model not trained, using {same_kind[0]}"
     return subset, reason
+
+
+def _continued_record(store, df, version):
+    """(component, fleet) of stored units that this upload continues, or None.
+
+    A new piece of a unit's log (even a single row) has too few rows for the recognition model, which reads
+    trends. Its unit ids are on record, though: when the upload has a component's columns and starts after a
+    stored unit's first cycle, it is that unit's next piece, so it gets the model its past readings were
+    scored with. A file starting at or before the stored first cycle is a complete log and is recognised as
+    usual. Of several matches, the most recently stored wins."""
+    trained = set(available_subsets(version))
+    matches = []
+    for spec in COMPONENTS.values():
+        canon = to_canonical(df, spec)
+        if not set(spec.columns) <= set(canon.columns):
+            continue
+        firsts = canon.groupby(canon["unit"].astype(str))["cycle"].min()
+        stored = store.on_record(firsts.index)
+        if stored.empty:
+            continue
+        stored = stored[(stored["component"] == spec.key) & stored["fleet"].isin(trained)]
+        stored = stored[firsts.reindex(stored["unit"]).to_numpy() > stored["first_cycle"].to_numpy()]
+        matches += [(r.stored_at, spec.key, r.fleet) for r in stored.itertuples()]
+    if not matches:
+        return None
+    _, key, fleet = max(matches, key=lambda m: pd.Timestamp(m[0]))
+    return key, fleet
 
 
 def _join_history(result, store, df, spec, subset):
@@ -225,12 +271,23 @@ def analyze(source, version=MODEL_VERSION, subset=None, name=None, component=Non
         # Reject empty or non-numeric uploads early before component routing
         if result.eda["rows"] == 0 or result.eda["numeric_columns"] < 2:
             raise InvalidDataError("The file has no numeric sensor data to analyze.")
+        reason = "chosen by the user"
+        record = None
+        if store is not None and component is None and subset is None:
+            try:
+                record = _continued_record(store, df, version)
+            except Exception:  # noqa: BLE001 - past records help; they are never required
+                logger.exception("job=%s could not look up past records", result.job_id)
         with _timed(result, "route"):
+            if record is not None:
+                component, subset = record
+                reason = "continues the stored records of these units"
             result.component = _recognise(result, df, component, subset, version)
+        if record is not None:
+            result.routing.update(by_user=False, from_records=True, reason=reason)
         spec = get(result.component)
         # Rename component-specific column aliases to canonical internal channel names
         df = to_canonical(df, spec)
-        reason = "chosen by the user"
         if subset is None:
             subset, reason = _choose_profile(spec, df, name, version)
         artifacts = load_artifacts(version, subset)

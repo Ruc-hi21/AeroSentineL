@@ -25,20 +25,12 @@ theme.page_head(f"{spec.unit_title} status", f"Is this {noun} all right, how lon
                 f"<b>{esc(st.session_state.get('source_name', ''))}</b><br>{insights.count(len(units), spec)}, "
                 f"model {esc(result.model_version)} {esc(result.subset or '')}", kicker=f"{spec.name} · unit view")
 
-pick, prev, nxt, _, help_col = st.columns([3.2, 0.7, 0.7, 2.6, 1.8], vertical_alignment="bottom")
+pick, prev, nxt, _ = st.columns([3.2, 0.7, 0.7, 4.4], vertical_alignment="bottom")
 with pick:
     row = unit_picker(units, key="engine", label=f"{spec.unit_title} (most urgent first)")
 if len(units) > 1:  # stepping only makes sense when the file holds several units
     prev.button("Previous", key="engine_prev", on_click=step_unit, args=(units, "engine", -1), width="stretch")
     nxt.button("Next", key="engine_next", on_click=step_unit, args=(units, "engine", 1), width="stretch")
-with help_col:
-    theme.guide([
-        ("Condition", "Critical, Warning, Degrading or Healthy, from the model's risk band and the sensor drift."),
-        (spec.rul_short, f"{spec.rul_long}: the model's best estimate. The frame on the scale is the range it is 80% sure of."),
-        ("Service by", "The low end of that range, added to the unit's age. Planning to it is the cautious choice."),
-        ("Drift", "How far a sensor sits from a healthy reading, in standard deviations (σ). Warning starts at 2.4σ."),
-        ("Hover", "Tiles marked with an i explain themselves. Every chart shows exact values under the cursor."),
-    ])
 
 unit = int(row["unit"])
 hist = result.history[result.history["unit"] == unit].sort_values("cycle")
@@ -65,14 +57,8 @@ if insights.at_cap(row):
     theme.note(f"The forecast is at the model's ceiling of {insights.life(spec.rul_cap, spec)}: read it as "
                f"{insights.life(spec.rul_cap, spec)} or more.")
 
-# Four readouts that turn the verdict into a plan.
+# Readouts that turn the verdict into a plan.
 items = []
-service = insights.service_by(row)
-if service:
-    reading, left = service
-    items.append(theme.stat("Service by", f"{spec.time_title} {reading}" if left else "Now",
-                            foot=f"{insights.life(left, spec)} away" if left else "the low end of the range is reached",
-                            tip="The unit's age plus the low end of the likely range: the cautious date to plan the work for."))
 if band:
     items.append(theme.stat("Risk band", BAND_TEXT[band], color=BAND_COLORS[band], meter=row["risk_probability"],
                             foot=f"model is {row['risk_probability']:.0%} sure",
@@ -100,14 +86,8 @@ if found:  # hydraulic: the condition of each assessed part
     if spec.not_assessed:
         theme.note(esc(spec.not_assessed))
 
-# What to do, next to the sensors that lead the change.
-left_col, right_col = st.columns([1, 1.15], gap="large")
-with left_col:
-    theme.section("Recommended maintenance", kicker="Action")
-    theme.actions(insights.recommendations(row, state, drift)[:3])
-    theme.note("Guidance from AeroSentinel's risk limits and sensor drift. Confirm against approved maintenance data "
-               "before acting.")
-with right_col:
+# The sensors that lead the change.
+with st.container():
     theme.section("Leading indicators", f"the {min(TOP_INDICATORS, len(drift))} most-drifted sensors, latest 60 {t}s", kicker="Evidence")
     theme.indicators([{**r, "color": DRIFT_COLORS[r["status"]], "status": "Normal" if r["status"] == "Nominal" else r["status"]}
                       for r in drift.head(TOP_INDICATORS).to_dict("records")], per=f"per 10 {t}s")

@@ -18,6 +18,8 @@ def detect_subset(df, name=None):
         # Verify filename hint agrees with observed single- vs multi-condition regime in the data
         if (SUBSETS[subset]["conditions"] > 1) == multi:
             return subset, f"named in the file ({name})"
+        if len(df) < SUBSETS[subset]["conditions"]:  # too few rows to show every condition: the data cannot disagree
+            return subset, f"named in the file ({name}); too few rows to count its operating conditions"
     # Fall back to general single/multi-condition default profiles when filename has no valid match
     if multi:
         return AUTO_SUBSET["multi"], f"{conditions} operating conditions found in the data"

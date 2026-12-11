@@ -111,7 +111,11 @@ else:
             theme.kv([(s["description"].capitalize(), f"{s['value']:.3g}") for s in signals])
             theme.note("The data signals that pushed this decision most (SHAP on the recognition model). It reads "
                        "values, not column names: magnitudes, how values evolve with age, smoothness and impulsiveness.")
-        if not accepted:
+        last_run = st.session_state.get("last_run")
+        if not accepted and last_run is not None and (last_run.routing or {}).get("from_records"):
+            st.info("Too few rows to recognise on their own, but these units are on record: the file was scored "
+                    "with the model of their stored readings, joined to them.")
+        elif not accepted:
             st.warning(f"This file will not be scored automatically: {routing['reason']}. Choose a model below only if "
                        "you know which component the data comes from.")
 
@@ -159,7 +163,8 @@ v, c, units, prof, t = result.validation, result.cleaning, result.units, result.
 rt = result.routing or {}
 corrected = prof["corrected"]
 route_value = spec.unit_title if not rt.get("by_user") else f"{spec.unit_title} (chosen)"
-route_detail = (f"{rt['confidence']:.0%} confident" if rt.get("confidence") is not None else "by column names")
+route_detail = ("from stored records" if rt.get("from_records") else
+                f"{rt['confidence']:.0%} confident" if rt.get("confidence") is not None else "by column names")
 steps = [
     ("Profile", f"{v['rows']:,} rows", f"{result.eda['columns'] if result.eda else '?'} columns profiled", "ok",
      t.get("read", 0) + t.get("eda", 0)),

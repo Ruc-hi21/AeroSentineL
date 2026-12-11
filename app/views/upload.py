@@ -1,4 +1,4 @@
-"""Ingest data: the five component models, a centred drop zone (or a bundled sample), a pre-flight animation while the
+"""Ingest data: the five component models, a centred drop zone, a pre-flight animation while the
 file is processed, then the file itself: a confirmation and the uploaded table. What the analysis found is on
 Fleet details."""
 
@@ -8,7 +8,7 @@ import time
 import streamlit as st
 
 from app import theme
-from app.components import SAMPLES, get_result, history_store, require_model, run_analysis, sample_choice, sample_truth
+from app.components import get_result, history_store, require_model, run_analysis
 from app.theme import esc
 from src.components import COMPONENTS
 from src.data.loader import read_sensor_file
@@ -91,15 +91,6 @@ with mid:
 
     with st.container(key="ingest_drop"):
         uploaded = st.file_uploader("Sensor data file (.txt or .csv)", type=["txt", "csv"], label_visibility="collapsed")
-    st.html('<div class="as-or">or try a sample</div>')
-    s_left, s_right = st.columns([3, 1.2], vertical_alignment="bottom")
-    with s_left:
-        sample = sample_choice("ingest_sample", label="Sample")
-    with s_right:
-        use_sample = st.button("Use this sample", key="use_sample", width="stretch")
-    truth = sample_truth(sample)
-    if truth:
-        st.caption(f"True remaining life: {truth}")
     if store is not None:
         with st.expander("Past records"):
             records = records_table(store)
@@ -120,9 +111,7 @@ with mid:
                                    file_name=f"{key}_template.csv", mime="text/csv", key=f"template_{key}",
                                    icon=":material/download:")
 
-if use_sample:
-    st.session_state["pending"] = (SAMPLES[sample].name, SAMPLES[sample].read_bytes())
-elif uploaded is not None:
+if uploaded is not None:
     st.session_state["pending"] = (uploaded.name, uploaded.getvalue())
 
 pending = st.session_state.get("pending")

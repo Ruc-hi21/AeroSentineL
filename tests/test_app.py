@@ -60,9 +60,13 @@ def test_page_renders_with_results(page, component, results):
 
 
 def test_upload_sample_and_analyze():
-    # Simulate clicking a sample preset on Ingest data, triggering analysis, and inspecting Fleet detail.
+    # Upload a sample file on Ingest data, run the analysis, and inspect Fleet detail.
+    from app.components import SAMPLES, sample_for
     at = run_page("upload")
-    next(b for b in at.button if b.label == "Use this sample").click().run()
+    assert not any(b.label == "Use this sample" for b in at.button)  # samples are uploaded as files, not picked
+    path = SAMPLES[sample_for(DATASET)]
+    at.session_state["pending"] = (path.name, path.read_bytes())  # what the file box stores for an upload
+    at.run()
     run = next(b for b in at.button if "Run analysis" in b.label)
     run.click().run()
     assert not at.exception, at.exception
