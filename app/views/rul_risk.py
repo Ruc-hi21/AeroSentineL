@@ -17,16 +17,9 @@ theme.page_head(f"{spec.rul_short} and risk", f"How long this {noun} has left, w
                 if spec.has_life else f"How much condition margin the weakest part of this {noun} has left, and how risky that is.",
                 kicker=f"{spec.name} · timing")
 
-pick, _, help_col = st.columns([3.2, 4.0, 1.8], vertical_alignment="bottom")
+pick, _ = st.columns([3.2, 5.8], vertical_alignment="bottom")
 with pick:
     row = unit_picker(result.units, key="rul")
-with help_col:
-    theme.guide([
-        ("Best estimate", f"The model's single forecast of the {insights.life_word(spec)} left."),
-        ("Likely range", "The range the model is 80% sure of. The footnote says how often it held the true value in test."),
-        ("Risk band", "Normal, At risk, High risk or Failure likely, with the classifier's probability for each."),
-        ("Deferral check", "Drag the slider to the next scheduled check: the curve gives the chance of reaching end of life first."),
-    ])
 has_rul = "predicted_rul" in row and row["predicted_rul"] == row["predicted_rul"]
 band = row.get("risk_band") if isinstance(row.get("risk_band"), str) else None
 trust = model_trust(result)

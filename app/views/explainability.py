@@ -19,17 +19,9 @@ theme.page_head("Explanations", f"Which sensors made the model predict this {wor
                 "really drifting. It shows what the model relied on, not a confirmed root cause.",
                 kicker=f"{spec.name} · model reasoning")
 
-pick, _, help_col = st.columns([3.2, 4.0, 1.8], vertical_alignment="bottom")
+pick, _ = st.columns([3.2, 5.8], vertical_alignment="bottom")
 with pick:
     row = unit_picker(result.units, key="explain")
-with help_col:
-    theme.guide([
-        ("Driver", "A sensor that moved this forecast. Its bar is how much it moved it (a SHAP value)."),
-        ("Forecast drivers", f"Bars to the left shortened the predicted {word}; bars to the right lengthened it."),
-        ("Risk drivers", "Bars to the right pushed the model towards the predicted risk band."),
-        ("Cross-check", "A driver that is also drifting is real evidence. A driver that is not drifting deserves a look first."),
-        ("Inspector", "Click a driver chip to see that sensor's own readings and drift."),
-    ])
 factors = row.get("rul_factors")
 if not isinstance(factors, list) or not factors:
     st.info("No explanation is available for this analysis.")

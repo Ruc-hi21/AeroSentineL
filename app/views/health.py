@@ -21,17 +21,9 @@ t = spec.time_title.lower()
 theme.page_head("Degradation", f"Which part of the {noun} is wearing, which sensors show it, and how fast it is moving.",
                 kicker=f"{spec.name} · sensor evidence")
 
-pick, _, help_col = st.columns([3.2, 4.0, 1.8], vertical_alignment="bottom")
+pick, _ = st.columns([3.2, 5.8], vertical_alignment="bottom")
 with pick:
     row = unit_picker(result.units, key="health")
-with help_col:
-    theme.guide([
-        ("Drift", "How far a reading sits from a healthy one, in standard deviations (σ), in the direction wear pushes that sensor."),
-        ("Levels", "Elevated from 1.6σ, warning from 2.4σ, critical from 3.2σ."),
-        ("Ranking", "Drift of each sensor at the latest reading, strongest first."),
-        ("Build-up", "Switch between the three strongest sensors as lines and every sensor as a timeline."),
-        ("Inspector", "Click a sensor chip to see its raw reading above its drift, on one time axis."),
-    ])
 hist = result.history[result.history["unit"] == row["unit"]].sort_values("cycle")
 drift = insights.sensor_drift(hist, artifacts.health)  # strongest first
 now = int(row["cycle"])
