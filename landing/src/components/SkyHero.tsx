@@ -59,6 +59,12 @@ export default function SkyHero() {
   const scroll = useMemo(() => ({ p: 0 }), []);
   const [phase, setPhase] = useState<Phase>('intro');
   const [skip, setSkip] = useState(false);
+  // the title is on screen from the first frame; the opening shot plays behind it
+  const [titleOn, setTitleOn] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setTitleOn(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
   const [active, setActive] = useState(true);
   const timers = useRef<number[]>([]);
 
@@ -72,13 +78,6 @@ export default function SkyHero() {
     document.documentElement.setAttribute('data-intro', 'done');
   }, []);
 
-  const skipNow = useCallback(() => {
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
-    setSkip(true);
-    reveal();
-  }, [reveal]);
-
   // Every load starts at the top with the shot; reduced motion goes straight to the title
   useEffect(() => {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -90,16 +89,8 @@ export default function SkyHero() {
       return;
     }
     html.setAttribute('data-intro', 'play');
-    later(skipNow, 6500); // if WebGL never starts, never trap the visitor
-    const onKey = (e: KeyboardEvent) => {
-      if (['Escape', 'Enter', ' ', 'ArrowDown', 'PageDown'].includes(e.key)) skipNow();
-    };
-    const onWheel = () => skipNow();
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('wheel', onWheel, { passive: true, once: true });
+    later(reveal, 6500); // if WebGL never starts, the page still settles into its normal state
     return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('wheel', onWheel);
       timers.current.forEach(clearTimeout);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -160,13 +151,14 @@ export default function SkyHero() {
   );
 
   return (
-    <section ref={section} id="top" aria-labelledby="sky-title" className="sky-hero relative h-[1000vh]" data-phase={phase}>
+    <section ref={section} id="top" aria-labelledby="sky-title" className="sky-hero relative h-[1000vh]" data-phase={phase} data-title={titleOn ? 'on' : 'off'}>
       <div className="sticky top-0 h-[100svh] overflow-hidden bg-[#2a2440]">
         <div className="sky-canvas absolute inset-0" aria-hidden="true">
           <SkyScene onBoom={onBoom} onReady={() => {}} scroll={scroll} skipIntro={skip} active={active} />
         </div>
         <div className="sky-shaft pointer-events-none absolute inset-0" aria-hidden="true" />
         <div className="sky-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
+        <div className="sky-flash pointer-events-none absolute inset-0" aria-hidden="true" />
 
         {/* Title over the clouds */}
         <div className="sky-copy absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
@@ -252,13 +244,7 @@ export default function SkyHero() {
         </div>
 
         <div className="sky-white pointer-events-none absolute inset-0 bg-base opacity-0" aria-hidden="true" />
-        <div className="sky-flash pointer-events-none absolute inset-0" aria-hidden="true" />
 
-        {phase === 'intro' && (
-          <button type="button" className="sky-skip button-sm" onClick={skipNow}>
-            Skip intro
-          </button>
-        )}
       </div>
     </section>
   );

@@ -239,9 +239,8 @@ p, li, dd { text-wrap: pretty; }
 .station[data-side="down"] { transform: translate(40%, 70%); }
 
 /* ───────────────────────── Sky hero (opening + dive) ───────────────────────── */
-html[data-intro="play"] { overflow: hidden; }
+/* the opening shot plays behind the title: the page is usable from the first frame */
 /* the nav waits for the title */
-html[data-intro="play"] nav[aria-label="Main"] { opacity: 0; transform: translateY(-12px); }
 nav[aria-label="Main"] { transition: opacity 700ms var(--ease-out), transform 700ms var(--ease-out), background-color 500ms var(--ease-out), border-color 500ms var(--ease-out); }
 
 .sky-canvas { opacity: 0; animation: sky-in 900ms var(--ease-out) 80ms forwards; }
@@ -275,18 +274,19 @@ nav[aria-label="Main"] { transition: opacity 700ms var(--ease-out), transform 70
   transition: opacity 900ms var(--ease-out), transform 1100ms var(--ease-out), filter 900ms var(--ease-out); }
 .sky-title span { transform: translateY(0.35em) scale(1.15); }
 .sky-sub, .sky-cta { opacity: 0; transform: translateY(16px); transition: opacity 900ms var(--ease-out) 0.75s, transform 900ms var(--ease-out) 0.75s; }
-.sky-hero[data-phase="shown"] .sky-kicker span,
-.sky-hero[data-phase="shown"] .sky-title span { opacity: 1; transform: none; filter: blur(0); }
-.sky-hero[data-phase="shown"] .sky-sub, .sky-hero[data-phase="shown"] .sky-cta { opacity: 1; transform: none; }
+.sky-hero[data-title="on"] .sky-kicker span,
+.sky-hero[data-title="on"] .sky-title span { opacity: 1; transform: none; filter: blur(0); }
+.sky-hero[data-title="on"] .sky-sub, .sky-hero[data-title="on"] .sky-cta { opacity: 1; transform: none; }
 .sky-hint { opacity: 0; transition: opacity 800ms var(--ease-out) 1.4s; }
-.sky-hero[data-phase="shown"] .sky-hint { opacity: 1; }
+.sky-hero[data-title="on"] .sky-hint { opacity: 1; }
 .sky-hint-line { width: 1px; height: 40px; background: linear-gradient(to bottom, rgb(255 255 255 / 0.9), transparent); animation: hint 1.8s var(--ease-out) infinite; transform-origin: top; }
 @keyframes hint { 0% { transform: scaleY(0); opacity: 1; } 70% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
 
 /* the boom: a warm white flash that clears onto the title */
-.sky-flash { opacity: 0; background: radial-gradient(circle at 50% 50%, #ffffff 0%, #fff6e8 45%, #ffe4c4 100%); }
-.sky-hero[data-phase="boom"] .sky-flash { opacity: 1; transition: opacity 120ms cubic-bezier(0.2, 0, 0, 1); }
-.sky-hero[data-phase="shown"] .sky-flash { opacity: 0; transition: opacity 1000ms var(--ease-out); }
+/* the boom, behind the title: a warm bloom that swells and clears, never a white-out over the text */
+.sky-flash { opacity: 0; background: radial-gradient(42% 46% at 50% 50%, rgb(255 246 230 / 0.95) 0%, rgb(255 214 170 / 0.55) 45%, transparent 75%); }
+.sky-hero[data-phase="boom"] .sky-flash { opacity: 0.85; transition: opacity 160ms cubic-bezier(0.2, 0, 0, 1); }
+.sky-hero[data-phase="shown"] .sky-flash { opacity: 0; transition: opacity 1200ms var(--ease-out); }
 
 .sky-skip {
   position: absolute; right: 20px; bottom: 20px; padding: 8px 14px; border-radius: 999px; z-index: 5;

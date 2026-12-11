@@ -220,8 +220,10 @@ function Contrail({ anchor, clock, n = 48, width = 0.32 }: { anchor: React.RefOb
       }
       for (let i = n - 1; i > 0; i--) hist[i].copy(hist[i - 1]);
       hist[0].copy(p);
+      mat.uniforms.uFade.value = Math.min(1, mat.uniforms.uFade.value + dt * 2); // trails can come back
     } else {
       mat.uniforms.uFade.value = Math.max(0, mat.uniforms.uFade.value - dt * 3);
+      primed.current = false; // when it resumes, start collapsed at the jet again, never a streak across the sky
     }
     const pos = geo.attributes.position.array as Float32Array;
     const al = geo.attributes.alpha.array as Float32Array;
