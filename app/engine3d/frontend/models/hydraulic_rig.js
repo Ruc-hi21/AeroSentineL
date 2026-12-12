@@ -16,18 +16,18 @@ export function rigContext(root, mods, M0) {
   const gsap = window.gsap;
   const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const M = {
-    barrel: physical(0x2f5e9e, 0.4, 0.4, { clearcoat: 0.6, emissive: 0x000000 }),
-    chrome: physical(0xd4d9df, 0.1, 1.0, { clearcoat: 0.6 }),
-    steel: physical(0x7d8792, 0.35, 0.9),
-    rail: physical(0xa9b2bc, 0.25, 1.0),
-    sled: physical(0x3a4652, 0.45, 0.6),
-    cabinet: physical(0xc9ced3, 0.45, 0.2, { clearcoat: 0.3 }),
-    door: physical(0xb9c0c8, 0.45, 0.2, { clearcoat: 0.3 }),
-    dark: physical(0x15181c, 0.5, 0.2),
+    barrel: physical(0x505864, 0.4, 0.4, { clearcoat: 0.6, emissive: 0x000000 }),
+    chrome: physical(0xd7d8d9, 0.1, 1.0, { clearcoat: 0.6 }),
+    steel: physical(0x848688, 0.35, 0.9),
+    rail: physical(0xafb1b2, 0.25, 1.0),
+    sled: physical(0x424446, 0.45, 0.6),
+    cabinet: physical(0xcccdce, 0.45, 0.2, { clearcoat: 0.3 }),
+    door: physical(0xbebfc0, 0.45, 0.2, { clearcoat: 0.3 }),
+    dark: physical(0x181818, 0.5, 0.2),
     filter: physical(0xd9a441, 0.4, 0.4, { clearcoat: 0.4 }),
     fitting: physical(0xc59b4f, 0.3, 1.0),
-    conduit: new T.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.6 }),
-    hose: new T.MeshStandardMaterial({ color: 0x15191e, roughness: 0.6 }),
+    conduit: new T.MeshStandardMaterial({ color: 0x2f2f2f, roughness: 0.6 }),
+    hose: new T.MeshStandardMaterial({ color: 0x181818, roughness: 0.6 }),
   };
   const box = (w, h, d, mat, x, y, z, r = 0.04) => { const m = new T.Mesh(new T.RoundedBoxGeometry(w, h, d, 2, r), mat); m.position.set(x, y, z); return m; };
   const ctx = new T.Group(); root.add(ctx);
@@ -56,14 +56,14 @@ export function rigContext(root, mods, M0) {
   const hmiTex = new T.CanvasTexture(hmi); hmiTex.colorSpace = T.SRGBColorSpace;
   const drawHmi = (phase, p, q) => {
     const g = hmi.getContext('2d');
-    g.fillStyle = '#081018'; g.fillRect(0, 0, 512, 320);
-    g.fillStyle = '#1683f2'; g.fillRect(0, 0, 512, 44);
-    g.fillStyle = '#e6e8eb'; g.font = '600 26px "IBM Plex Sans", sans-serif'; g.fillText('HPU  LOAD CYCLE', 16, 31);
+    g.fillStyle = '#0e0e0e'; g.fillRect(0, 0, 512, 320);
+    g.fillStyle = '#7e8386'; g.fillRect(0, 0, 512, 44);
+    g.fillStyle = '#e7e6e4'; g.font = '600 26px "IBM Plex Sans", sans-serif'; g.fillText('HPU  LOAD CYCLE', 16, 31);
     g.font = '500 30px "IBM Plex Mono", monospace';
-    g.fillStyle = '#9fb8d8'; g.fillText('PHASE', 16, 92); g.fillStyle = '#5fd4f8'; g.fillText(phase, 190, 92);
-    g.fillStyle = '#9fb8d8'; g.fillText('PS2', 16, 142); g.fillStyle = '#e6e8eb'; g.fillText(`${p.toFixed(0)} bar`, 190, 142);
-    g.fillStyle = '#9fb8d8'; g.fillText('FS1', 16, 192); g.fillStyle = '#e6e8eb'; g.fillText(`${q.toFixed(1)} l/min`, 190, 192);
-    g.fillStyle = '#20252b'; g.fillRect(16, 236, 480, 26); g.fillStyle = '#3fa2ff'; g.fillRect(16, 236, 480 * Math.min(1, p / 180), 26);
+    g.fillStyle = '#c4c4c1'; g.fillText('PHASE', 16, 92); g.fillStyle = '#b9b7b2'; g.fillText(phase, 190, 92);
+    g.fillStyle = '#c4c4c1'; g.fillText('PS2', 16, 142); g.fillStyle = '#e7e6e4'; g.fillText(`${p.toFixed(0)} bar`, 190, 142);
+    g.fillStyle = '#c4c4c1'; g.fillText('FS1', 16, 192); g.fillStyle = '#e7e6e4'; g.fillText(`${q.toFixed(1)} l/min`, 190, 192);
+    g.fillStyle = '#242424'; g.fillRect(16, 236, 480, 26); g.fillStyle = '#8ba6bd'; g.fillRect(16, 236, 480 * Math.min(1, p / 180), 26);
     hmiTex.needsUpdate = true;
   };
   drawHmi('IDLE', 0, 0);
@@ -72,7 +72,7 @@ export function rigContext(root, mods, M0) {
   cab.add(box(1.0, 2.25, 0.04, M.door, 1.6, -0.62, -0.88, 0.02));
   const screen = new T.Mesh(new T.PlaneGeometry(0.72, 0.45), new T.MeshBasicMaterial({ map: hmiTex, toneMapped: false }));
   screen.position.set(1.6, -0.05, -0.855); cab.add(screen);
-  const lamps = [0x42be65, 0xf1c21b, 0xfa4d56].map((c, i) => {
+  const lamps = [0x76a67c, 0xc9ab55, 0xd9635c].map((c, i) => {
     const mat = new T.MeshBasicMaterial({ color: c, toneMapped: false });
     const l = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 0.05, 16), mat); l.rotation.x = Math.PI / 2; l.position.set(1.35 + i * 0.25, -0.62, -0.84); cab.add(l);
     return { mat, base: new T.Color(c) };

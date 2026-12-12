@@ -32,33 +32,33 @@ const LAYOUT = {
 };
 
 const dieTex = (kind) => canvasTexture(128, 128, (g, w, h) => {
-  g.fillStyle = kind === 'igbt' ? '#2a3140' : '#30353d'; g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#8a95a3'; g.lineWidth = 2;
-  if (kind === 'igbt') { for (let i = 1; i < 8; i++) { g.beginPath(); g.moveTo(10, i * 16); g.lineTo(w - 10, i * 16); g.stroke(); } g.fillStyle = '#b9c1ca'; g.fillRect(8, 8, 22, 22); }
+  g.fillStyle = kind === 'igbt' ? '#313131' : '#343434'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#929496'; g.lineWidth = 2;
+  if (kind === 'igbt') { for (let i = 1; i < 8; i++) { g.beginPath(); g.moveTo(10, i * 16); g.lineTo(w - 10, i * 16); g.stroke(); } g.fillStyle = '#bec0c1'; g.fillRect(8, 8, 22, 22); }
   else { g.strokeRect(16, 16, w - 32, h - 32); }
 });
 const pcbTex = () => canvasTexture(512, 256, (g, w, h) => {
   g.fillStyle = '#0f3d2e'; g.fillRect(0, 0, w, h);
   g.strokeStyle = '#c59b4f'; g.lineWidth = 3;
   for (let i = 0; i < 14; i++) { g.beginPath(); g.moveTo(20 + i * 34, 20); g.lineTo(20 + i * 34, 120 + (i % 3) * 30); g.lineTo(60 + i * 30, h - 20); g.stroke(); }
-  g.fillStyle = '#e6e8eb'; g.font = '600 22px sans-serif'; g.fillText('GATE DRIVER', 330, 40); g.font = '400 16px monospace'; g.fillText('AS-GD1 15V', 340, 64);
+  g.fillStyle = '#e7e6e4'; g.font = '600 22px sans-serif'; g.fillText('GATE DRIVER', 330, 40); g.font = '400 16px monospace'; g.fillText('AS-GD1 15V', 340, 64);
 });
 
 // Assembles the sectioned IGBT package stack (grease, baseplate, solder, DBC, dies, bond wires, frame, gate PCB) and 3-phase context.
 export function build() {
   const M = {
-    sink: metal(0xa7b0ba, 0.4, 0.85), grease: new T.MeshStandardMaterial({ color: 0x8d949c, roughness: 0.9 }),
-    copper: physical(0xc47a3c, 0.25, 1.0, { emissive: 0x000000 }), solder: metal(0x9aa3ad, 0.45, 0.8),
+    sink: metal(0xadafb0, 0.4, 0.85), grease: new T.MeshStandardMaterial({ color: 0x929394, roughness: 0.9 }),
+    copper: physical(0xc47a3c, 0.25, 1.0, { emissive: 0x000000 }), solder: metal(0x9f9e9b, 0.45, 0.8),
     ceramic: new T.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.6, emissive: 0x000000 }),
     trace: physical(0xd08a4a, 0.22, 1.0, { emissive: 0x000000 }),
     igbt: new T.MeshStandardMaterial({ map: dieTex('igbt'), roughness: 0.35, metalness: 0.4, emissive: 0x000000 }),
     diode: new T.MeshStandardMaterial({ map: dieTex('diode'), roughness: 0.35, metalness: 0.4, emissive: 0x000000 }),
-    attach: metal(0xb9c1ca, 0.35, 0.9), wire: physical(0xdfe4ea, 0.2, 1.0, { emissive: 0x000000 }),
-    frame: physical(0x1d2127, 0.55, 0.1, { emissive: 0x000000 }), lid: physical(0x262b31, 0.5, 0.1),
+    attach: metal(0xbec0c1, 0.35, 0.9), wire: physical(0xe2e3e4, 0.2, 1.0, { emissive: 0x000000 }),
+    frame: physical(0x202020, 0.55, 0.1, { emissive: 0x000000 }), lid: physical(0x2a2a2a, 0.5, 0.1),
     terminal: physical(0xd08a4a, 0.25, 1.0),
     pcb: new T.MeshStandardMaterial({ map: pcbTex(), roughness: 0.55, metalness: 0.1, emissive: 0x000000 }),
-    chip: physical(0x15181c, 0.45, 0.2), cap: physical(0x3a6cc2, 0.4, 0.3), pin: physical(0xc59b4f, 0.3, 1.0),
-    led: new T.MeshBasicMaterial({ color: 0x5fd4f8, toneMapped: false }),
+    chip: physical(0x181818, 0.45, 0.2), cap: physical(0x7e8285, 0.4, 0.3), pin: physical(0xc59b4f, 0.3, 1.0),
+    led: new T.MeshBasicMaterial({ color: 0xb9b7b2, toneMapped: false }),
   };
   const root = new T.Group();
   const mods = {};
@@ -106,7 +106,7 @@ export function build() {
   const PN = wireCurves.length * 3, ppos = new Float32Array(PN * 3), pph = new Float32Array(PN);
   for (let i = 0; i < PN; i++) pph[i] = Math.random();
   const pGeo = new T.BufferGeometry(); pGeo.setAttribute('position', new T.BufferAttribute(ppos, 3));
-  const pMat = new T.PointsMaterial({ color: 0x8fe6ff, size: 0.05, transparent: true, opacity: 0.9, depthWrite: false, blending: T.AdditiveBlending });
+  const pMat = new T.PointsMaterial({ color: 0xc3d3d7, size: 0.05, transparent: true, opacity: 0.9, depthWrite: false, blending: T.AdditiveBlending });
   const pulses = new T.Points(pGeo, pMat); pulses.frustumCulled = false; wires.add(pulses);
 
   // Housing frame (back and sides; the front is cut away) with three power terminals, then the lid.
@@ -169,7 +169,7 @@ export function build() {
       if (reduced) return;
       phase += dt * rate;
       const on = (phase % 1) < 0.5; // square gate signal: current flows while the switch is on
-      led.material.color.set(on ? 0x5fd4f8 : 0x0f2a3a);
+      led.material.color.set(on ? 0xb9b7b2 : 0x202528);
       for (let i = 0; i < PN; i++) {
         pph[i] = (pph[i] + dt * 1.4) % 1;
         const c = wireCurves[i % wireCurves.length];

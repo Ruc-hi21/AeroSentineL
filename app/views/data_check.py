@@ -18,8 +18,8 @@ from src.models.artifacts import available_subsets
 from src.router import load_router
 
 T = TOKENS
-COMPONENT_COLORS = {"turbofan": T["accent"], "battery": "#3ddbd9", "bearing": "#be95ff", "hydraulic": "#5fd4f8",
-                    "power": "#f1c21b", "unknown": T["text_3"]}
+COMPONENT_COLORS = {"turbofan": T["accent"], "battery": "#b8a58a", "bearing": "#a393b8", "hydraulic": "#b9b7b2",
+                    "power": "#c9ab55", "unknown": T["text_3"]}
 
 if __name__ == "__main__":  # own heading only as a page of its own, not as the Fleet details tab
     theme.page_head("Data check", "What the last analysed file contains, how the recognition model placed it, and every "
@@ -67,7 +67,7 @@ with eda_right:
     if corr:
         cdf = pd.DataFrame(corr)
         fig = go.Figure(go.Heatmap(z=cdf.to_numpy(), x=list(cdf.columns), y=list(cdf.index), zmin=-1, zmax=1,
-                                   colorscale=[[0, "#a8343c"], [0.5, T["surface"]], [1, "#3a6cc2"]], showscale=False,
+                                   colorscale=[[0, "#9c4a45"], [0.5, T["surface"]], [1, "#6d8799"]], showscale=False,
                                    hovertemplate="%{y} vs %{x}<br>r = %{z:.2f}<extra></extra>", xgap=1, ygap=1))
         fig.update_layout(height=320, margin=dict(t=8, b=8, l=8, r=8))
         fig.update_xaxes(showticklabels=False, showgrid=False)
@@ -181,7 +181,7 @@ steps = [
 ]
 theme.section("Processing report", f"{spec.name} model {result.subset}, {result.duration_ms:,.0f} ms end to end")
 st.html(f'<div class="as-steps" style="--n:{len(steps)}">' + "".join(
-    f'<div class="st" style="--c:{"#42be65" if s == "ok" else "#fa4d56"}"><div class="n"><i></i>{esc(n)}</div>'
+    f'<div class="st" style="--c:{"#76a67c" if s == "ok" else "#d9635c"}"><div class="n"><i></i>{esc(n)}</div>'
     f'<div class="v">{esc(val)}</div><div class="d">{esc(d if s == "ok" else s)}</div>'
     f'{f"<div class=ms>{ms:,.0f} ms</div>" if ms is not None else ""}</div>'
     for n, val, d, s, ms in steps) + "</div>")

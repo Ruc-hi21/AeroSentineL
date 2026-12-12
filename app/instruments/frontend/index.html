@@ -11,8 +11,8 @@
 @font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("/app/static/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("/app/static/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); }
 :root {
-  --bg: #0e1013; --surface: #16191d; --line: #262b31; --line-strong: #353b43;
-  --text-1: #e6e8eb; --text-2: #a6adb6; --text-3: #7f8790; --c: #8d8d8d;
+  --bg: #0f0f0f; --surface: #171717; --line: #2a2a2a; --line-strong: #3d3d3d;
+  --text-1: #e7e6e4; --text-2: #a9a8a5; --text-3: #878683; --c: #8d8d8d;
   --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
 }
 * { box-sizing: border-box; }
@@ -21,7 +21,7 @@ html, body { margin: 0; background: transparent; color: var(--text-1); font-fami
 /* brand hairline on the status panel and the schematic, as on the 3D model */
 .panel, .gp { position: relative; }
 .panel::before, .gp::before { content: ""; position: absolute; left: -1px; right: -1px; top: -1px; height: 2px;
-  background: linear-gradient(90deg, #0a4fb8 0%, #1683f2 45%, #5fd4f8 100%); }
+  background: #3d3d3d; }
 .main { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(360px, 1.7fr) minmax(190px, .85fr); }
 .main > section { padding: 16px 20px 14px; min-width: 0; }
 .main > section + section { border-left: 1px solid var(--line); }
@@ -35,7 +35,7 @@ html, body { margin: 0; background: transparent; color: var(--text-1); font-fami
 .rul small { font-size: 13px; color: var(--text-3); }
 .rul .rng { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--text-2); text-align: right; white-space: nowrap; }
 .scale { position: relative; height: 38px; margin-top: 10px; }
-.track { position: absolute; left: 0; right: 0; top: 6px; height: 12px; background: #1b1f24; overflow: hidden; }
+.track { position: absolute; left: 0; right: 0; top: 6px; height: 12px; background: #1e1e1e; overflow: hidden; }
 .zone { position: absolute; top: 0; bottom: 0; opacity: .16; }
 .tick { position: absolute; top: 4px; width: 1px; height: 16px; background: var(--line-strong); }
 .tick em { position: absolute; top: 18px; transform: translateX(-50%); font-style: normal; font-family: var(--mono); font-size: 11px; color: var(--text-3); white-space: nowrap; }
@@ -59,7 +59,7 @@ html, body { margin: 0; background: transparent; color: var(--text-1); font-fami
 .gp-head .t span { color: var(--text-3); font-family: var(--mono); margin-left: 8px; }
 .gp-head .oc { font-family: var(--mono); font-size: 12px; color: var(--text-2); white-space: nowrap; }
 .gp-head .oc em { font-style: normal; color: var(--text-3); }
-.gp-head .oc.warn { color: #fa4d56; }
+.gp-head .oc.warn { color: #d9635c; }
 .gp svg { display: block; width: 100%; height: auto; }
 .gp .mod { stroke-width: 1.2; cursor: default; }
 .gp .mod.nodata { stroke-dasharray: 3 3; }
@@ -71,11 +71,11 @@ html, body { margin: 0; background: transparent; color: var(--text-1); font-fami
 .gp .shaft { stroke: var(--line-strong); stroke-width: 2; }
 .gp .shaft-l { font-family: var(--mono); font-size: 10px; fill: var(--text-3); }
 .gp .flow { fill: none; stroke-width: 1.2; stroke-dasharray: 2 14; stroke-linecap: round; }
-.gp .flow.core { stroke: #8fb6ff; opacity: .55; }
-.gp .flow.byp { stroke: #7f8790; opacity: .5; }
-.gp .layer { stroke: #2b3038; stroke-width: 1; }
-.gp .tab { stroke: #7f8790; stroke-width: 2; fill: none; }
-.gp .load { stroke: #a6adb6; stroke-width: 1.4; fill: none; }
+.gp .flow.core { stroke: #8ba6bd; opacity: .55; }
+.gp .flow.byp { stroke: #878683; opacity: .5; }
+.gp .layer { stroke: #2f2f2f; stroke-width: 1; }
+.gp .tab { stroke: #878683; stroke-width: 2; fill: none; }
+.gp .load { stroke: #a9a8a5; stroke-width: 1.4; fill: none; }
 .gp-head .t b { font-weight: 400; }
 .gp .chips { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-top: 1px solid var(--line); }
 .gp .chip { padding: 8px 10px 9px; min-width: 0; }

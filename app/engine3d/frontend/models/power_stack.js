@@ -12,8 +12,8 @@ const PHASE_Z = [0, -3.4, -6.8]; // U (the monitored module), V, W
 const SINK = { x0: -2.3, x1: 2.3, z0: -8.4, z1: 1.6, top: -1.6 };
 
 const capTex = () => canvasTexture(256, 256, (g, w, h) => {
-  g.fillStyle = '#3a414a'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#e6e8eb'; g.font = '600 30px "IBM Plex Sans", sans-serif'; g.fillText('DC-LINK', 40, 80);
+  g.fillStyle = '#404040'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#e7e6e4'; g.font = '600 30px "IBM Plex Sans", sans-serif'; g.fillText('DC-LINK', 40, 80);
   g.font = '400 24px "IBM Plex Mono", monospace'; g.fillText('450 uF', 60, 130); g.fillText('900 V DC', 52, 170);
 });
 
@@ -22,18 +22,18 @@ export function stackContext(root, sinkLayer, M0) {
   const gsap = window.gsap;
   const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const M = {
-    sink: metal(0xa7b0ba, 0.4, 0.85),
-    frame: physical(0x1d2127, 0.55, 0.1), lid: physical(0x262b31, 0.5, 0.1),
+    sink: metal(0xadafb0, 0.4, 0.85),
+    frame: physical(0x202020, 0.55, 0.1), lid: physical(0x2a2a2a, 0.5, 0.1),
     pcb: M0.pcb, chip: M0.chip, pin: M0.pin,
     copper: physical(0xc47a3c, 0.25, 1.0, { emissive: 0x000000 }),
     insul: new T.MeshStandardMaterial({ color: 0xe0b14a, roughness: 0.6 }),
     cap: new T.MeshStandardMaterial({ map: capTex(), roughness: 0.5, metalness: 0.2, emissive: 0x000000 }),
-    capTop: physical(0x8d949c, 0.35, 0.8),
-    bracket: physical(0x4c5560, 0.45, 0.7),
-    sensor: physical(0x15181c, 0.45, 0.2),
-    block: physical(0x2f5e9e, 0.5, 0.2),
-    fanFrame: physical(0x22282f, 0.5, 0.3), blade: physical(0x2a3038, 0.4, 0.3),
-    bolt: physical(0xa3abb4, 0.3, 0.95),
+    capTop: physical(0x929394, 0.35, 0.8),
+    bracket: physical(0x525456, 0.45, 0.7),
+    sensor: physical(0x181818, 0.45, 0.2),
+    block: physical(0x505864, 0.5, 0.2),
+    fanFrame: physical(0x272727, 0.5, 0.3), blade: physical(0x2f2f2f, 0.4, 0.3),
+    bolt: physical(0xa8aaab, 0.3, 0.95),
   };
   const box = (w, h, d, mat, x, y, z, r = 0.02) => { const m = new T.Mesh(new T.RoundedBoxGeometry(w, h, d, 2, r), mat); m.position.set(x, y, z); return m; };
   const ctx = new T.Group(); root.add(ctx);
@@ -53,7 +53,7 @@ export function stackContext(root, sinkLayer, M0) {
     ctx.add(box(3.4, 0.05, 1.3, M.pcb, -0.1, 0.15, z - 0.5, 0.01));
     [[-1.6, -1.0], [1.4, -1.0], [-1.6, 0.0], [1.4, 0.0]].forEach(([x, dz]) => ctx.add(box(0.08, 0.55, 0.08, M.pin, x, -0.13, z + dz, 0.01)));
     [[-0.9, -0.6, 0.5, 0.4], [0.2, -0.4, 0.35, 0.35], [1.0, -0.7, 0.3, 0.25]].forEach(([x, dz, w, d]) => ctx.add(box(w, 0.06, d, M.chip, x, 0.2, z + dz, 0.01)));
-    const mat = new T.MeshBasicMaterial({ color: 0x0f2a3a, toneMapped: false });
+    const mat = new T.MeshBasicMaterial({ color: 0x202528, toneMapped: false });
     const led = new T.Mesh(new T.SphereGeometry(0.04, 12, 10), mat); led.position.set(1.3, 0.2, z + 0.05); ctx.add(led); leds.push(mat);
   });
 
@@ -93,7 +93,7 @@ export function stackContext(root, sinkLayer, M0) {
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('color', new T.BufferAttribute(col, 3));
   const pmat = new T.PointsMaterial({ size: 0.05, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false, blending: T.AdditiveBlending });
   const air = new T.Points(geo, pmat); air.frustumCulled = false; ctx.add(air);
-  const cool = new T.Color(0x5fd4f8), warm = new T.Color(0xff9a3c), c3 = new T.Color();
+  const cool = new T.Color(0xb9b7b2), warm = new T.Color(0xff9a3c), c3 = new T.Color();
 
   // GSAP: 3-phase PWM, 120 degrees apart; the DC link ripples with the switching.
   const pwm = { u: 0, v: 0, w: 0, ripple: 0 };
@@ -114,9 +114,9 @@ export function stackContext(root, sinkLayer, M0) {
     // Animates 3-phase AC bar/LED PWM glow, DC-link capacitor ripple, cooling fan rotation, and fin-channel airflow particles.
     tick(dt, explode, reduced) {
       const k = 1 - explode;
-      acBars.forEach((m, i) => { const v = [pwm.u, pwm.v, pwm.w][i] * k; m.emissive.setRGB(0.25 * v, 0.6 * v, 1.0 * v); m.emissiveIntensity = 0.9; });
-      leds.forEach((m, i) => m.color.set([pwm.v, pwm.w][i] > 0.5 ? 0x5fd4f8 : 0x0f2a3a));
-      M.cap.emissive.setRGB(0.1 * pwm.ripple * k, 0.25 * pwm.ripple * k, 0.4 * pwm.ripple * k);
+      acBars.forEach((m, i) => { const v = [pwm.u, pwm.v, pwm.w][i] * k; m.emissive.setRGB(0.62 * v, 0.6 * v, 0.56 * v); m.emissiveIntensity = 0.9; });
+      leds.forEach((m, i) => m.color.set([pwm.v, pwm.w][i] > 0.5 ? 0xb9b7b2 : 0x202528));
+      M.cap.emissive.setRGB(0.25 * pwm.ripple * k, 0.24 * pwm.ripple * k, 0.22 * pwm.ripple * k);
       pmat.opacity = 0.7 * k;
       if (reduced) return;
       fan.rotation.z += dt * 14 * fanRate;

@@ -371,7 +371,7 @@ def _end_label(fig, x, y, text, color, row=None, col=None):
     """Value at the end of a line, just right of the last point."""
     kw = {"row": row, "col": col} if row else {}
     fig.add_annotation(x=x, y=y, text=f"<b>{text}</b>", showarrow=False, xanchor="left", xshift=10,
-                       font=dict(family=MONO, size=12, color=color), bgcolor="rgba(14,16,19,0.85)", **kw)
+                       font=dict(family=MONO, size=12, color=color), bgcolor="rgba(16, 16, 16, 0.85)", **kw)
 
 
 def _threshold(fig, y, text, color, shift=0, row=None, col=None):
@@ -512,7 +512,7 @@ def confusion_chart(matrix, units="engines"):
         z=norm, x=labels, y=labels, text=np.asarray(matrix), texttemplate="%{text}", showscale=False,
         textfont=dict(family=MONO, size=13, color=T["text_1"]), xgap=2, ygap=2,
         # capped at a mid blue so white counts keep at least 4.5:1 contrast
-        colorscale=[[0, T["surface"]], [0.5, "#24406b"], [1, "#3a6cc2"]], zmin=0, zmax=1,
+        colorscale=[[0, T["surface"]], [0.5, "#3a4650"], [1, "#6d8799"]], zmin=0, zmax=1,
         hovertemplate="true %{y}<br>predicted %{x}<br>%{text} " + units + "<extra></extra>"))
     fig.update_layout(height=360, xaxis_title="predicted band", yaxis_title="true band", yaxis_autorange="reversed",
                       margin=dict(t=8, b=48, l=96, r=8))
@@ -554,7 +554,7 @@ def ladder_chart(units, limit=None):
 
 
 HEAT_STATES = ("Healthy", "Abnormal", "Critical")
-HEAT_COLORS = ("#30353c", "#8a7420", "#a8343c")  # muted fills of the status colours, for large areas
+HEAT_COLORS = ("#343434", "#7a6a3a", "#9c4a45")  # muted fills of the status colours, for large areas
 
 
 def health_heatmap(units, history, threshold, critical, rows=20, window=60, block=5):
@@ -715,7 +715,7 @@ def envelope_chart(history, trained, spec=None, height=300):
     ring_y = [c.get("settings", {}).get(yk, c.get("altitude_kft")) for c in trained]
     fig.add_trace(go.Scatter(
         x=ring_x, y=ring_y, mode="markers", name="trained conditions",
-        marker=dict(size=46, color="rgba(0,0,0,0)", line=dict(color=T["text_3"], width=1)), hoverinfo="skip"))
+        marker=dict(size=46, color="rgba(0, 0, 0, 0)", line=dict(color=T["text_3"], width=1)), hoverinfo="skip"))
     fig.update_layout(height=height, showlegend=False, margin=dict(t=8, b=44, l=56, r=60))
     span = lambda v: (min(v), max(v))  # noqa: E731
     xs, ys = span(list(seen[xk]) + [v for v in ring_x if v is not None]), span(list(seen[yk]) + [v for v in ring_y if v is not None])
@@ -742,7 +742,7 @@ def cross_chart(cross, metric="accuracy"):
             hr.append(f"{m} model on {d} test fleet<br>{label}" + ("" if known >= 0.5 else "<br>conditions it was not trained on"))
         z.append(zr), text.append(tr), hover.append(hr)
     better_high = metric == "accuracy"
-    scale = [[0, T["surface"]], [1, "#3a6cc2"]] if better_high else [[0, "#3a6cc2"], [1, T["surface"]]]
+    scale = [[0, T["surface"]], [1, "#6d8799"]] if better_high else [[0, "#6d8799"], [1, T["surface"]]]
     fig = go.Figure(go.Heatmap(
         z=z, x=[f"{d} test" for d in data], y=[f"{m} model" for m in models], text=text, texttemplate="%{text}",
         customdata=hover, hovertemplate="%{customdata}<extra></extra>", showscale=False, xgap=2, ygap=2,
@@ -881,7 +881,7 @@ def drift_heatmap(unit_history, health, spec, block=5, smoothing=5):
     fig = go.Figure(go.Heatmap(
         z=zb[order].T.to_numpy(), x=zb.index, y=names, zmin=-3.2, zmax=3.2, xgap=2, ygap=2,
         # Diverging: blue = moving away from wear, the surface colour = healthy, then the three drift levels.
-        colorscale=[[0, "#2b5aa8"], [0.5, T["surface"]], [0.75, "#8a7420"], [0.875, "#a85a1c"], [1, "#c23a44"]],
+        colorscale=[[0, "#5f7889"], [0.5, T["surface"]], [0.75, "#7a6a3a"], [0.875, "#96653c"], [1, "#ad534d"]],
         colorbar=dict(title=dict(text="drift σ", side="top", font=dict(size=11)), thickness=10, outlinewidth=0,
                       tickvals=[-3.2, -1.6, 0, 1.6, 2.4, 3.2], tickfont=dict(family=MONO, size=10)),
         hovertemplate="%{y}<br>" + t + " %{x}<br>drift %{z:+.2f}σ<extra></extra>"))

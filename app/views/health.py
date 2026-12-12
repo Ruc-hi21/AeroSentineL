@@ -84,7 +84,7 @@ picked = drift.set_index("sensor").loc[chosen]
 theme.chart(focus_chart(hist, artifacts.health, chosen, spec), key="health_focus")
 theme.note(f"{esc(picked['name'])} ({esc(picked['code'])}) sits on the {esc(picked['module'])}. It reads {picked['value']:.2f} "
            f"{esc(picked['unit'])} now, {picked['drift']:+.1f}σ from healthy, and peaked at {picked['peak']:+.1f}σ. "
-           "Grey is the raw reading, blue its 10-reading mean.")
+           "Grey is the raw reading, steel its 10-reading mean.")
 out = int(hist["out_of_range"].sum())
 if out:
     theme.note(f"{out} readings of this {noun} fall outside the range seen in training.")

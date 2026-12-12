@@ -46,19 +46,19 @@ const Bridge = {
 
 /* ------------------------------------------------------------------ tokens */
 const C = {
-  bg: 0x0e1013, line: '#262b31', lineStrong: '#353b43', text1: '#e6e8eb', text2: '#a6adb6', text3: '#7f8790',
-  accent: '#3fa2ff', brand: '#1683f2', cyan: '#5fd4f8', teal: '#3ddbd9',
+  bg: 0x0f0f0f, line: '#2a2a2a', lineStrong: '#3d3d3d', text1: '#e7e6e4', text2: '#a9a8a5', text3: '#878683',
+  accent: '#8ba6bd', brand: '#7e8386', cyan: '#b9b7b2', teal: '#b8a58a',
 };
-const BAND_CSS = ['#42be65', '#f1c21b', '#ff832b', '#fa4d56'];
+const BAND_CSS = ['#76a67c', '#c9ab55', '#cf8a4f', '#d9635c'];
 const BAND_TXT = ['Normal', 'At risk', 'High risk', 'Failure likely'];
 const STATE = {
-  CRITICAL: { label: 'Critical', color: '#fa4d56' }, WARNING: { label: 'Warning', color: '#ff832b' },
-  DEGRADING: { label: 'Degrading', color: '#f1c21b' }, HEALTHY: { label: 'Healthy', color: '#42be65' },
+  CRITICAL: { label: 'Critical', color: '#d9635c' }, WARNING: { label: 'Warning', color: '#cf8a4f' },
+  DEGRADING: { label: 'Degrading', color: '#c9ab55' }, HEALTHY: { label: 'Healthy', color: '#76a67c' },
   INSUFFICIENT: { label: 'Insufficient data', color: '#8d8d8d' },
 };
 // Directed drift (sigma from healthy baseline) bands; same as app/insights.py.
-const LEVELS = [{ at: 3.2, label: 'Critical', color: '#fa4d56' }, { at: 2.4, label: 'Warning', color: '#ff832b' },
-  { at: 1.6, label: 'Elevated', color: '#f1c21b' }];
+const LEVELS = [{ at: 3.2, label: 'Critical', color: '#d9635c' }, { at: 2.4, label: 'Warning', color: '#cf8a4f' },
+  { at: 1.6, label: 'Elevated', color: '#c9ab55' }];
 const level = (z) => LEVELS.findIndex((l) => z >= l.at); // 0 critical .. 2 elevated, -1 nominal
 const levelColor = (z) => { const i = level(z); return i < 0 ? C.text3 : LEVELS[i].color; };
 
@@ -87,11 +87,11 @@ scene.background = (() => {
   // Studio backdrop: near-black with a faint brand-blue lift behind the model.
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d'), grd = g.createRadialGradient(256, 214, 8, 256, 256, 380);
-  grd.addColorStop(0, '#17212e'); grd.addColorStop(0.42, '#10151c'); grd.addColorStop(1, '#0b0d10');
+  grd.addColorStop(0, '#1f1f1f'); grd.addColorStop(0.42, '#141414'); grd.addColorStop(1, '#0d0d0d');
   g.fillStyle = grd; g.fillRect(0, 0, 512, 512);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 })();
-scene.fog = new T.Fog(0x0d1014, 22, 46);
+scene.fog = new T.Fog(0x101010, 22, 46);
 const pmrem = new T.PMREMGenerator(renderer);
 // Studio environment for reflections: a dark-to-grey dome with three dim soft boxes. (Three's RoomEnvironment has
 // ceiling panels bright enough to blow flat metal out to white when the camera looks down on it.)
@@ -102,12 +102,12 @@ function studioEnvironment() {
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `varying vec3 vP;
       void main(){ float h = vP.y * 0.5 + 0.5;
-        vec3 c = mix(vec3(0.015, 0.02, 0.028), vec3(0.2, 0.23, 0.28), smoothstep(0.3, 1.0, h));
-        c += vec3(0.02, 0.05, 0.11) * smoothstep(0.55, 0.0, abs(h - 0.45)); // faint blue horizon band
+        vec3 c = mix(vec3(0.02, 0.02, 0.02), vec3(0.235, 0.23, 0.225), smoothstep(0.3, 1.0, h));
+        c += vec3(0.05, 0.05, 0.048) * smoothstep(0.55, 0.0, abs(h - 0.45)); // faint neutral horizon band
         gl_FragColor = vec4(c, 1.0); }`,
   })));
   const box = (w, h, pos, k) => {
-    const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(k, k, k * 1.04), side: T.DoubleSide }));
+    const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(k, k, k), side: T.DoubleSide }));
     m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m);
   };
   box(9, 3, [2, 13, 5], 1.15); box(4, 7, [-13, 3, -4], 0.55); box(3, 7, [12, 2, 7], 0.75);
@@ -115,16 +115,16 @@ function studioEnvironment() {
 }
 scene.environment = pmrem.fromScene(studioEnvironment(), 0.035).texture;
 scene.environmentIntensity = 0.62;
-scene.add(new T.HemisphereLight(0xc9d6e6, 0x0c0f14, 0.75));
+scene.add(new T.HemisphereLight(0xd8d8d5, 0x0f0f0f, 0.75));
 const keyLight = new T.DirectionalLight(0xffffff, 1.45); keyLight.position.set(3.5, 10, 6); scene.add(keyLight);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(2048, 2048);
 Object.assign(keyLight.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
 keyLight.shadow.bias = -0.0004; keyLight.shadow.normalBias = 0.03; keyLight.shadow.radius = 5;
-const fill = new T.DirectionalLight(0x9fb8d8, 0.45); fill.position.set(-6, 2, -6); scene.add(fill);
-// Brand rim: a cool blue edge from behind separates the metal from the backdrop.
-const rim = new T.DirectionalLight(0x3f8cff, 1.3); rim.position.set(-5, 5, -9); scene.add(rim);
-const under = new T.DirectionalLight(0x5fd4f8, 0.35); under.position.set(4, -6, 3); scene.add(under);
+const fill = new T.DirectionalLight(0xc4c4c1, 0.45); fill.position.set(-6, 2, -6); scene.add(fill);
+// Rim: a neutral edge from behind separates the metal from the backdrop.
+const rim = new T.DirectionalLight(0xcfd0d0, 1.3); rim.position.set(-5, 5, -9); scene.add(rim);
+const under = new T.DirectionalLight(0xb9b7b2, 0.35); under.position.set(4, -6, 3); scene.add(under);
 
 // Constrained orbit controls: pan disabled, polar angle clamped above the floor, and user drag cancels camera fly-to tweens.
 const camera = new T.PerspectiveCamera(32, 1, 0.1, 200);
@@ -171,7 +171,7 @@ const gridMat = new T.ShaderMaterial({
     void main(){ vec2 q = vW.xz; vec2 g = abs(fract(q - 0.5) - 0.5) / fwidth(q); float line = 1.0 - min(min(g.x, g.y), 1.0);
       vec2 q4 = vW.xz / 4.0; vec2 g4 = abs(fract(q4 - 0.5) - 0.5) / fwidth(q4); float major = 1.0 - min(min(g4.x, g4.y), 1.0);
       float fade = 1.0 - smoothstep(4.0, 18.0, length(vW.xz));
-      vec3 col = mix(vec3(0.13, 0.16, 0.21), vec3(0.16, 0.27, 0.42), major);
+      vec3 col = mix(vec3(0.1, 0.1, 0.098), vec3(0.16, 0.16, 0.156), major);
       gl_FragColor = vec4(col, max(line * 0.7, major * 0.75) * fade); }`,
 });
 const floor = new T.Group(); scene.add(floor);
@@ -186,13 +186,13 @@ const radialTex = (stops) => {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 };
 const stage = new T.Mesh(new T.PlaneGeometry(16, 16), new T.MeshBasicMaterial({
-  map: radialTex([[0, 'rgba(31,131,242,0.22)'], [0.35, 'rgba(22,90,190,0.08)'], [1, 'rgba(10,40,100,0)']]),
+  map: radialTex([[0, 'rgba(255, 255, 255, 0.044)'], [0.35, 'rgba(255, 255, 255, 0.016)'], [1, 'rgba(255, 255, 255, 0)']]),
   transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false,
 }));
 stage.rotation.x = -Math.PI / 2; stage.position.y = 0.008; floor.add(stage);
 const ripples = [0, 1].map(() => {
   const m = new T.Mesh(new T.RingGeometry(0.97, 1.0, 128), new T.MeshBasicMaterial({
-    color: 0xfa4d56, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
+    color: 0xd9635c, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.012; floor.add(m); return m;
 });
 
@@ -203,7 +203,7 @@ const scanGlow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({
   map: (() => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
     const grd = g.createRadialGradient(128, 128, 40, 128, 128, 128);
-    grd.addColorStop(0, 'rgba(95,212,248,0.05)'); grd.addColorStop(0.8, 'rgba(95,212,248,0.35)'); grd.addColorStop(1, 'rgba(95,212,248,0)');
+    grd.addColorStop(0, 'rgba(200, 198, 194, 0.02)'); grd.addColorStop(0.8, 'rgba(200, 198, 194, 0.14)'); grd.addColorStop(1, 'rgba(200, 198, 194, 0)');
     g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
   })(),
@@ -305,8 +305,8 @@ function buildMarkers() {
   const out = {};
   for (const [k, L] of Object.entries(MODEL.layout)) {
     const g = new T.Group(); g.position.fromArray(L.pos);
-    const dot = new T.Mesh(markerGeo, new T.MeshBasicMaterial({ color: 0x9aa3ad, depthTest: false, transparent: true }));
-    const halo = new T.Sprite(new T.SpriteMaterial({ map: haloTex, color: 0xfa4d56, depthTest: false, transparent: true, opacity: 0,
+    const dot = new T.Mesh(markerGeo, new T.MeshBasicMaterial({ color: 0x9f9e9b, depthTest: false, transparent: true }));
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: haloTex, color: 0xd9635c, depthTest: false, transparent: true, opacity: 0,
       blending: T.AdditiveBlending, depthWrite: false }));
     const sel = new T.Sprite(new T.SpriteMaterial({ map: ringTex, color: C.accent, depthTest: false, transparent: true }));
     sel.scale.setScalar(0.34); sel.visible = false; halo.visible = false;
@@ -408,7 +408,7 @@ function drawTimeline() {
       if (fillUnder) {
         path(d.rul, yR); tlx.lineTo(xOf(S.N - 1), TL.t + h); tlx.lineTo(xOf(0), TL.t + h); tlx.closePath();
         const grd = tlx.createLinearGradient(0, TL.t, 0, TL.t + h);
-        grd.addColorStop(0, 'rgba(63,162,255,0.22)'); grd.addColorStop(1, 'rgba(63,162,255,0)');
+        grd.addColorStop(0, 'rgba(139, 166, 189, 0.22)'); grd.addColorStop(1, 'rgba(139, 166, 189, 0)');
         tlx.fillStyle = grd; tlx.fill();
       }
       path(d.rul, yR); tlx.strokeStyle = C.accent; tlx.lineWidth = 1.75; tlx.stroke();
@@ -430,7 +430,7 @@ function drawTimeline() {
   tlx.strokeStyle = C.text1; tlx.lineWidth = 1; tlx.beginPath(); tlx.moveTo(px, TL.t - 2); tlx.lineTo(px, TL.t + h + 10); tlx.stroke();
   if (d.rul) { // playhead on the RUL curve
     const py = yR(interp(d.rul, S.t));
-    tlx.fillStyle = 'rgba(63,162,255,0.25)'; tlx.beginPath(); tlx.arc(px, py, 6, 0, Math.PI * 2); tlx.fill();
+    tlx.fillStyle = 'rgba(139, 166, 189, 0.25)'; tlx.beginPath(); tlx.arc(px, py, 6, 0, Math.PI * 2); tlx.fill();
     tlx.fillStyle = C.accent; tlx.beginPath(); tlx.arc(px, py, 3, 0, Math.PI * 2); tlx.fill();
   }
   // legend, right gutter
@@ -608,7 +608,7 @@ function applyState(dt, tsec, rawDt = dt) {
     const m = markers[s.key];
     const lv = s.modeled ? level(s.zDisp) : -1;
     // Danger stations glow (colour above the bloom threshold); nominal ones stay matte grey.
-    if (lv < 0) m.dot.material.color.set(s.modeled ? '#9aa3ad' : '#4a525c');
+    if (lv < 0) m.dot.material.color.set(s.modeled ? '#9f9e9b' : '#4f5153');
     else m.dot.material.color.copy(tmpColor.set(LEVELS[lv].color)).multiplyScalar([4.6, 4.0, 2.2][lv]);
     const active = s.key === S.selected || s.key === S.hovered;
     m.dot.scale.setScalar((active ? 1.6 : lv === 0 ? 1.25 : 1) * m.pop);

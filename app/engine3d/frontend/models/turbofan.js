@@ -50,7 +50,7 @@ function bladeRing(geo, mat, count, x, phase = 0) {
 // Spinner swirl: the painted spiral that tells ground crew the fan is turning.
 function spinnerTexture() {
   const t = canvasTexture(512, 512, (g, w, h) => {
-    g.fillStyle = '#9aa3ad'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#9f9e9b'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#f2f4f7'; g.lineWidth = 46;
     g.beginPath(); g.moveTo(-w * 0.2, h); g.bezierCurveTo(w * 0.3, h * 0.7, w * 0.5, h * 0.35, w * 1.2, 0); g.stroke();
   });
@@ -74,17 +74,17 @@ function chevrons(r, x, count, len, mat) {
 // Assembles the sectioned nacelle, core cowl, LP/HP spools, annular combustor, exhaust plug, and GPU gas-path shader.
 export function build() {
   const M = {
-    shell: new T.MeshStandardMaterial({ color: 0x2b3139, metalness: 0.35, roughness: 0.62, side: T.DoubleSide }),
-    core: new T.MeshStandardMaterial({ color: 0x23282f, metalness: 0.4, roughness: 0.58, side: T.DoubleSide }),
-    fan: physical(0xb3bcc6, 0.24, 0.95, { clearcoat: 0.3 }),
+    shell: new T.MeshStandardMaterial({ color: 0x303030, metalness: 0.35, roughness: 0.62, side: T.DoubleSide }),
+    core: new T.MeshStandardMaterial({ color: 0x272727, metalness: 0.4, roughness: 0.58, side: T.DoubleSide }),
+    fan: physical(0xb9bbbc, 0.24, 0.95, { clearcoat: 0.3 }),
     spinner: new T.MeshPhysicalMaterial({ map: spinnerTexture(), roughness: 0.3, metalness: 0.6, clearcoat: 0.9, clearcoatRoughness: 0.15 }),
-    lip: physical(0xc7ced6, 0.18, 1.0), bolt: physical(0x9aa2ab, 0.3, 0.95),
-    disk: metal(0x4c5560, 0.45, 0.8),
-    stator: metal(0x6a737e, 0.45, 0.75), lpc: metal(0x9aa4af, 0.32), hpc: metal(0x9aa4af, 0.32),
+    lip: physical(0xcccdce, 0.18, 1.0), bolt: physical(0x9fa1a2, 0.3, 0.95),
+    disk: metal(0x525456, 0.45, 0.8),
+    stator: metal(0x707274, 0.45, 0.75), lpc: metal(0xa1a3a5, 0.32), hpc: metal(0xa1a3a5, 0.32),
     comb: new T.MeshStandardMaterial({ color: 0x6d625a, metalness: 0.5, roughness: 0.5, emissive: 0xff6a1f, emissiveIntensity: 1.6 }),
     hpt: new T.MeshStandardMaterial({ color: 0x857a72, metalness: 0.75, roughness: 0.4, emissive: 0xff5a1a, emissiveIntensity: 0.25 }),
     lpt: new T.MeshStandardMaterial({ color: 0x8b847f, metalness: 0.78, roughness: 0.38, emissive: 0xff6a20, emissiveIntensity: 0.1 }),
-    plug: metal(0x7d8792, 0.35), shaft: metal(0x56606b, 0.35, 0.9),
+    plug: metal(0x848688, 0.35), shaft: metal(0x5d5f61, 0.35, 0.9),
   };
   [M.spinner, M.disk, M.plug, M.shaft].forEach((m) => { m.side = T.DoubleSide; });
 
@@ -180,10 +180,10 @@ export function build() {
         float r; vec3 c;
         if (aType < 0.5) {
           r = mix(pw(x, BX, BH), pw(x, BX, BT), aR);
-          c = vec3(0.42, 0.55, 0.72);
+          c = vec3(0.56, 0.56, 0.54);
         } else {
           r = mix(pw(x, CX, CH), pw(x, CX, CT), aR);
-          c = mix(vec3(0.45, 0.6, 0.78), vec3(0.85, 0.85, 0.85), smoothstep(-3.5, -0.3, x));
+          c = mix(vec3(0.6, 0.6, 0.58), vec3(0.85, 0.85, 0.85), smoothstep(-3.5, -0.3, x));
           c = mix(c, vec3(1.0, 0.62, 0.32) * (1.0 + uHeat * 0.5), smoothstep(-0.1, 0.6, x));
           c = mix(c, vec3(0.75, 0.42, 0.28), smoothstep(2.0, 6.0, x));
         }

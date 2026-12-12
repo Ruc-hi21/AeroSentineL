@@ -43,7 +43,7 @@ with left:
         base = h.mean[sensor]
         fig.add_hline(y=base, line=dict(color=TOKENS["text_2"], width=1, dash="dot"), annotation_text="healthy baseline",
                       annotation_position="top left")
-        for k, color in [(2.4, "#ff832b"), (3.2, "#fa4d56")]:
+        for k, color in [(2.4, "#cf8a4f"), (3.2, "#d9635c")]:
             fig.add_hline(y=base + k * h.std[sensor] * h.direction[sensor], line=dict(color=color, width=1, dash="dash"),
                           annotation_text=f"{k} sigma", annotation_position="top left", annotation_font=dict(color=color))
     fig.update_layout(height=340, xaxis_title=spec.time_title.lower(), yaxis_title=f"{code} ({unit_label})" if unit_label else code)

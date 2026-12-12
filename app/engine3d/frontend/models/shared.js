@@ -22,13 +22,13 @@ export function canvasTexture(w, h, draw, srgb = true) {
 // Section faces carry 45-degree hatching, as on an engineering drawing. ShapeGeometry UVs are shape
 // coordinates, so the pattern keeps a constant world spacing.
 const hatch = canvasTexture(64, 64, (g, w, h) => {
-  g.fillStyle = '#3c434c'; g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#59626e'; g.lineWidth = 3;
+  g.fillStyle = '#424242'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#5f6163'; g.lineWidth = 3;
   for (let i = -w; i < w * 2; i += 16) { g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke(); }
 });
 hatch.wrapS = hatch.wrapT = T.RepeatWrapping; hatch.repeat.set(4, 4);
 export const CUT = new T.MeshStandardMaterial({ color: 0xffffff, map: hatch, metalness: 0.05, roughness: 0.85, side: T.DoubleSide });
-export const EDGE = new T.LineBasicMaterial({ color: 0x6a7480 });
+export const EDGE = new T.LineBasicMaterial({ color: 0x717375 });
 
 // Lathe a (radius, axial) profile around world X. phi 0..1.5pi leaves the upper-front quarter open.
 export function lathe(points, mat, segs = 72, start = 0, len = Math.PI * 2) {

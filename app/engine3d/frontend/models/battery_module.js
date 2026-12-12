@@ -17,8 +17,8 @@ const bmsTex = () => canvasTexture(1024, 512, (g, w, h) => {
   g.fillStyle = '#0d3a2c'; g.fillRect(0, 0, w, h);
   g.strokeStyle = '#c59b4f'; g.lineWidth = 3;
   for (let i = 0; i < 26; i++) { const x = 30 + i * 38; g.beginPath(); g.moveTo(x, 30); g.lineTo(x, 180 + (i % 4) * 40); g.lineTo(x + 60, h - 30); g.stroke(); }
-  g.strokeStyle = '#e6e8eb'; g.lineWidth = 2; g.strokeRect(14, 14, w - 28, h - 28);
-  g.fillStyle = '#e6e8eb'; g.font = '600 34px "IBM Plex Sans", sans-serif'; g.fillText('BMS  3S1P', 640, 70);
+  g.strokeStyle = '#e7e6e4'; g.lineWidth = 2; g.strokeRect(14, 14, w - 28, h - 28);
+  g.fillStyle = '#e7e6e4'; g.font = '600 34px "IBM Plex Sans", sans-serif'; g.fillText('BMS  3S1P', 640, 70);
   g.font = '400 22px "IBM Plex Mono", monospace'; g.fillText('CELL MONITOR  AS-BMU-3', 640, 104); g.fillText('BAL  OVP  UVP  OTP', 640, 136);
 });
 
@@ -48,21 +48,21 @@ export function moduleContext(root, mods, Mcell) {
   const gsap = window.gsap;
   const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const M = {
-    can: physical(0x8a929c, 0.32, 0.95), cap: physical(0xb3bac2, 0.34, 1.0),
+    can: physical(0x8f9193, 0.32, 0.95), cap: physical(0xb8b9ba, 0.34, 1.0),
     wrap: Mcell.wrap.clone(),
-    holder: physical(0x2a2f37, 0.55, 0.15, { clearcoat: 0.25 }),
-    nickel: physical(0xc9ced3, 0.28, 1.0, { emissive: 0x000000 }),
-    weld: metal(0x8d949c, 0.5, 0.9),
-    plate: physical(0x8a939e, 0.62, 0.6, { clearcoat: 0 }),
-    pad: new T.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.9 }),
-    endplate: physical(0x5c6671, 0.55, 0.6, { clearcoat: 0.1 }),
-    bolt: physical(0xa3abb4, 0.3, 0.95),
+    holder: physical(0x2e2e2e, 0.55, 0.15, { clearcoat: 0.25 }),
+    nickel: physical(0xcccdce, 0.28, 1.0, { emissive: 0x000000 }),
+    weld: metal(0x929394, 0.5, 0.9),
+    plate: physical(0x909294, 0.62, 0.6, { clearcoat: 0 }),
+    pad: new T.MeshStandardMaterial({ color: 0x3f3f3f, roughness: 0.9 }),
+    endplate: physical(0x636567, 0.55, 0.6, { clearcoat: 0.1 }),
+    bolt: physical(0xa8aaab, 0.3, 0.95),
     pcb: new T.MeshStandardMaterial({ map: bmsTex(), roughness: 0.55, metalness: 0.1 }),
-    chip: physical(0x15181c, 0.45, 0.2), res: physical(0x2b3038, 0.5, 0.3), conn: physical(0xe6e8eb, 0.5, 0.1),
-    wire: new T.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.6 }),
+    chip: physical(0x181818, 0.45, 0.2), res: physical(0x2f2f2f, 0.5, 0.3), conn: physical(0xe7e6e4, 0.5, 0.1),
+    wire: new T.MeshStandardMaterial({ color: 0x1e1e1e, roughness: 0.6 }),
     sense: new T.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.5 }),
     hv: new T.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.45, emissive: 0xff5a00, emissiveIntensity: 0 }),
-    hose: new T.MeshStandardMaterial({ color: 0x15191e, roughness: 0.6 }),
+    hose: new T.MeshStandardMaterial({ color: 0x181818, roughness: 0.6 }),
     lug: physical(0xc47a3c, 0.25, 1.0),
   };
   const ctx = new T.Group(); root.add(ctx);
@@ -107,7 +107,7 @@ export function moduleContext(root, mods, Mcell) {
   bms.add(box(1.0, 0.22, 0.35, M.conn, 1.6, 1.86, -6.2, 0.02));
   const leds = [];
   for (let i = 0; i < 6; i++) {
-    const mat = new T.MeshBasicMaterial({ color: 0x0f2a3a, toneMapped: false });
+    const mat = new T.MeshBasicMaterial({ color: 0x202528, toneMapped: false });
     const led = new T.Mesh(new T.SphereGeometry(0.045, 12, 10), mat); led.position.set(-2.0 + i * 0.32, 1.79, -2.2); bms.add(led); leds.push(mat);
   }
   // Sense wires from the board to both interconnects, thermistor leads to every cell.
@@ -125,7 +125,7 @@ export function moduleContext(root, mods, Mcell) {
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('color', new T.BufferAttribute(col, 3));
   const pmat = new T.PointsMaterial({ size: 0.07, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending });
   const coolant = new T.Points(geo, pmat); coolant.frustumCulled = false; ctx.add(coolant);
-  const cold = new T.Color(0x3fa2ff), tmp = new T.Vector3(), c3 = new T.Color();
+  const cold = new T.Color(0x8ba6bd), tmp = new T.Vector3(), c3 = new T.Color();
 
   // GSAP: discharge pulses through the interconnects and HV cables; BMS LEDs chase while balancing.
   const pulse = { k: 0 };
@@ -146,7 +146,7 @@ export function moduleContext(root, mods, Mcell) {
     // Updates nickel/HV discharge pulse glow and circulates cold-to-warm coolant particles through inlet/outlet hoses.
     tick(dt, explode) {
       const k = pulse.k * (1 - explode);
-      M.nickel.emissive.setRGB(0.25 * k, 0.6 * k, 1.0 * k); M.nickel.emissiveIntensity = 0.9;
+      M.nickel.emissive.setRGB(0.62 * k, 0.6 * k, 0.56 * k); M.nickel.emissiveIntensity = 0.9;
       M.hv.emissiveIntensity = 0.5 * k;
       pmat.opacity = 0.85 * (1 - explode);
       if (REDUCED) return;

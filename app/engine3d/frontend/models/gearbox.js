@@ -98,8 +98,8 @@ function accelerometer(M, at, normal, cableTo) {
 }
 
 const nameplate = () => canvasTexture(512, 192, (g, w, h) => {
-  g.fillStyle = '#c9cfd6'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2b3038'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
-  g.fillStyle = '#15181c'; g.font = '600 40px "IBM Plex Sans", sans-serif'; g.fillText('ACCESSORY GEARBOX', 26, 62);
+  g.fillStyle = '#cdcecf'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2f2f2f'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
+  g.fillStyle = '#181818'; g.font = '600 40px "IBM Plex Sans", sans-serif'; g.fillText('ACCESSORY GEARBOX', 26, 62);
   g.font = '400 28px "IBM Plex Mono", monospace'; g.fillText('RATIO 4.56:1   2 STAGE', 26, 110); g.fillText('S/N AS-AGB-0113', 26, 152);
 });
 
@@ -108,20 +108,20 @@ export function build() {
   const gsap = window.gsap;
   const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const M = {
-    casing: physical(0x2b3540, 0.55, 0.35, { emissive: 0x000000, clearcoat: 0.35, clearcoatRoughness: 0.4 }),
-    flange: physical(0x3a4652, 0.4, 0.6, { emissive: 0x000000 }),
-    gear: physical(0xb9c1ca, 0.26, 1.0, { emissive: 0x000000, clearcoat: 0.2 }),
+    casing: physical(0x333333, 0.55, 0.35, { emissive: 0x000000, clearcoat: 0.35, clearcoatRoughness: 0.4 }),
+    flange: physical(0x424446, 0.4, 0.6, { emissive: 0x000000 }),
+    gear: physical(0xbec0c1, 0.26, 1.0, { emissive: 0x000000, clearcoat: 0.2 }),
     pinion: physical(0xc9a46a, 0.28, 1.0, { emissive: 0x000000, clearcoat: 0.2 }),
-    shaft: physical(0x8c95a0, 0.26, 0.95, { emissive: 0x000000 }),
-    race: physical(0xb3bac2, 0.32, 1.0, { emissive: 0x000000, side: T.DoubleSide, clearcoat: 0.2 }),
-    ball: physical(0xd4d9df, 0.18, 1.0, { emissive: 0x000000, clearcoat: 0.3 }),
+    shaft: physical(0x929496, 0.26, 0.95, { emissive: 0x000000 }),
+    race: physical(0xb8b9ba, 0.32, 1.0, { emissive: 0x000000, side: T.DoubleSide, clearcoat: 0.2 }),
+    ball: physical(0xd7d8d9, 0.18, 1.0, { emissive: 0x000000, clearcoat: 0.3 }),
     seal: new T.MeshStandardMaterial({ color: 0x8a2f2a, roughness: 0.7 }),
     cage: physical(0xb38d55, 0.32, 0.9),
-    bolt: physical(0xa3abb4, 0.3, 0.95),
+    bolt: physical(0xa8aaab, 0.3, 0.95),
     oil: new T.MeshPhysicalMaterial({ color: 0xb8862b, roughness: 0.1, metalness: 0, transparent: true, opacity: 0.38, depthWrite: false }),
-    sensor: physical(0x1c2128, 0.32, 0.7), sensorCap: physical(0xb9c0c8, 0.22, 1.0),
-    brand: new T.MeshStandardMaterial({ color: 0x1683f2, emissive: 0x1683f2, emissiveIntensity: 0.6, roughness: 0.4 }),
-    cable: new T.MeshStandardMaterial({ color: 0x14181d, roughness: 0.55, metalness: 0.1 }),
+    sensor: physical(0x202020, 0.32, 0.7), sensorCap: physical(0xbebfc0, 0.22, 1.0),
+    brand: new T.MeshStandardMaterial({ color: 0x7e8386, emissive: 0x7e8386, emissiveIntensity: 0.6, roughness: 0.4 }),
+    cable: new T.MeshStandardMaterial({ color: 0x171717, roughness: 0.55, metalness: 0.1 }),
     glass: new T.MeshPhysicalMaterial({ color: 0xb8862b, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.55 }),
     plateTag: new T.MeshStandardMaterial({ map: nameplate(), roughness: 0.4, metalness: 0.5 }),
     contact: new T.MeshBasicMaterial({ color: 0xffb35c, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }),
@@ -202,12 +202,12 @@ export function build() {
   const accH = accelerometer(M, [1.3, -2.2, z1 + 0.06], [0, 0, 1], [[1.6, -2.5, 1.9], [2.0, -3.0, 2.4]]);
   const accV = accelerometer(M, [0.7, y1 + t, -0.5], [0, 1, 0], [[1.0, 2.9, -0.9], [2.1, 1.8, -1.4], [2.7, -3.0, -1.8]]);
   mods.housing.add(accH.group, accV.group, accH.cable, accV.cable);
-  const waveMat = () => new T.MeshBasicMaterial({ color: 0x5fd4f8, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false });
+  const waveMat = () => new T.MeshBasicMaterial({ color: 0xb9b7b2, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false });
   const waves = [accH, accV].map((acc) => [0, 1, 2].map(() => {
     const w = new T.Mesh(new T.RingGeometry(0.9, 1.0, 64), waveMat());
     w.position.copy(acc.tip); w.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), acc.normal); mods.housing.add(w); return w;
   }));
-  const vib = [{ level: 0, color: new T.Color(0x5fd4f8) }, { level: 0, color: new T.Color(0x5fd4f8) }];
+  const vib = [{ level: 0, color: new T.Color(0xb9b7b2) }, { level: 0, color: new T.Color(0xb9b7b2) }];
 
   // ---- oil thrown by the output gear where it dips into the sump, falling back under gravity
   const ON = 140, opos = new Float32Array(ON * 3), ovel = new Float32Array(ON * 3), olife = new Float32Array(ON);
@@ -252,7 +252,7 @@ export function build() {
       [z.h_rms || 0, z.v_rms || 0].forEach((v, i) => {
         vib[i].level = Math.max(0, Math.min(1, v / 4));
         const lv = levels.findIndex((l) => v >= l.at);
-        vib[i].color.set(lv < 0 ? 0x5fd4f8 : levels[lv].color);
+        vib[i].color.set(lv < 0 ? 0xb9b7b2 : levels[lv].color);
       });
     },
     // Advances coupled gear-ratio shaft rotations, ball cages, oil droplet physics, vibration waves, and stage/bearing explode offsets.

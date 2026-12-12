@@ -11,15 +11,15 @@ gatherUsageStats = false
 # Design tokens mirror app/theme.py (TOKENS). Carbon-inspired Gray-100 dark theme.
 [theme]
 base = "dark"
-primaryColor = "#3fa2ff"
-backgroundColor = "#0e1013"
-secondaryBackgroundColor = "#16191d"
-textColor = "#e6e8eb"
-linkColor = "#3fa2ff"
+primaryColor = "#8ba6bd"
+backgroundColor = "#0f0f0f"
+secondaryBackgroundColor = "#171717"
+textColor = "#e7e6e4"
+linkColor = "#8ba6bd"
 linkUnderline = false
-borderColor = "#262b31"
-dataframeBorderColor = "#262b31"
-dataframeHeaderBackgroundColor = "#16191d"
+borderColor = "#2a2a2a"
+dataframeBorderColor = "#2a2a2a"
+dataframeHeaderBackgroundColor = "#171717"
 baseRadius = "2px"
 buttonRadius = "2px"
 baseFontSize = 14
@@ -31,13 +31,13 @@ headingFontSizes = ["1.43rem", "1.14rem", "1rem", "0.93rem", "0.86rem", "0.86rem
 metricValueFontSize = "1.7rem"
 metricValueFontWeight = 500
 # Semantic status palette shared across charts, tables, and KPI badges.
-greenColor = "#42be65"
-yellowColor = "#f1c21b"
-orangeColor = "#ff832b"
-redColor = "#fa4d56"
-blueColor = "#3fa2ff"
+greenColor = "#76a67c"
+yellowColor = "#c9ab55"
+orangeColor = "#cf8a4f"
+redColor = "#d9635c"
+blueColor = "#8ba6bd"
 grayColor = "#8d8d8d"
-codeBackgroundColor = "#16191d"
+codeBackgroundColor = "#171717"
 
 # Self-hosted IBM Plex Sans and IBM Plex Mono font weights served via app/static/fonts.
 [[theme.fontFaces]]
@@ -66,6 +66,6 @@ url = "app/static/fonts/ibm-plex-mono-latin-500-normal.woff2"
 weight = 500
 
 [theme.sidebar]
-backgroundColor = "#121418"
-secondaryBackgroundColor = "#16191d"
-borderColor = "#262b31"
+backgroundColor = "#141414"
+secondaryBackgroundColor = "#171717"
+borderColor = "#2a2a2a"

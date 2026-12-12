@@ -66,9 +66,9 @@ theme.stats([
 left, right = st.columns(2, gap="large")
 with left:
     theme.section("Forecast drivers", f"change in the predicted {word}, {spec.life_unit}", kicker=f"Why this {word}")
-    theme.chart(factor_chart(factors, f"change in predicted {word} ({spec.life_unit})", "#ff832b", TOKENS["accent"]),
+    theme.chart(factor_chart(factors, f"change in predicted {word} ({spec.life_unit})", "#cf8a4f", TOKENS["accent"]),
                 key="explain_simple")
-    theme.note(f"Orange bars pointing left shortened the predicted {word}; blue bars pointing right lengthened it.")
+    theme.note(f"Orange bars pointing left shortened the predicted {word}; steel bars pointing right lengthened it.")
 with right:
     risk_factors = row.get("risk_factors")
     if isinstance(risk_factors, list) and risk_factors and isinstance(row.get("risk_band"), str):

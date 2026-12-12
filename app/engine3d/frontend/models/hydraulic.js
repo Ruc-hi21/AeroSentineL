@@ -46,14 +46,14 @@ put('cp', 'cooler', [-0.4, 0.35, -0.85], 'R');
 
 // Analog bar-pressure dial texture with tick marks and red over-pressure arc.
 const dialTex = () => canvasTexture(256, 256, (g, w, h) => {
-  g.fillStyle = '#e8ebef'; g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#1d2126'; g.lineWidth = 4;
+  g.fillStyle = '#eaebeb'; g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#212121'; g.lineWidth = 4;
   for (let i = 0; i <= 10; i++) {
     const a = Math.PI * 0.75 + (i / 10) * Math.PI * 1.5;
     g.beginPath(); g.moveTo(128 + Math.cos(a) * 92, 128 + Math.sin(a) * 92); g.lineTo(128 + Math.cos(a) * 112, 128 + Math.sin(a) * 112); g.stroke();
   }
-  g.strokeStyle = '#fa4d56'; g.lineWidth = 8; g.beginPath(); g.arc(128, 128, 104, Math.PI * 1.95, Math.PI * 2.25); g.stroke();
-  g.fillStyle = '#1d2126'; g.font = '600 26px sans-serif'; g.textAlign = 'center'; g.fillText('bar', 128, 190);
+  g.strokeStyle = '#d9635c'; g.lineWidth = 8; g.beginPath(); g.arc(128, 128, 104, Math.PI * 1.95, Math.PI * 2.25); g.stroke();
+  g.fillStyle = '#212121'; g.font = '600 26px sans-serif'; g.textAlign = 'center'; g.fillText('bar', 128, 190);
 });
 
 // Builds an analog pressure gauge with rotating needle pivot oriented along `normal`.
@@ -83,22 +83,22 @@ function finnedCylinder(r, len, fins, mat) {
 // Assembles the hydraulic power unit skid, cooler/tank, pump/motor, valve, accumulator, pipe runs, and oil flow particles.
 export function build() {
   const M = {
-    skid: physical(0x22282f, 0.6, 0.4),
-    tank: physical(0x2b3540, 0.5, 0.35, { emissive: 0x000000, clearcoat: 0.35 }),
-    motor: physical(0x1f4c8f, 0.45, 0.35, { emissive: 0x000000, clearcoat: 0.5 }),
-    pump: physical(0x9aa4af, 0.3, 0.9, { emissive: 0x000000 }),
-    valve: physical(0xb5bcc4, 0.28, 0.95, { emissive: 0x000000 }),
-    coil: physical(0x15181c, 0.5, 0.2, { emissive: 0x000000 }),
+    skid: physical(0x272727, 0.6, 0.4),
+    tank: physical(0x333333, 0.5, 0.35, { emissive: 0x000000, clearcoat: 0.35 }),
+    motor: physical(0x3f4753, 0.45, 0.35, { emissive: 0x000000, clearcoat: 0.5 }),
+    pump: physical(0xa1a3a5, 0.3, 0.9, { emissive: 0x000000 }),
+    valve: physical(0xbabbbc, 0.28, 0.95, { emissive: 0x000000 }),
+    coil: physical(0x181818, 0.5, 0.2, { emissive: 0x000000 }),
     acc: physical(0xb7392f, 0.38, 0.35, { emissive: 0x000000, clearcoat: 0.6 }),
-    cooler: physical(0x3a4652, 0.4, 0.7, { emissive: 0x000000 }),
-    fins: metal(0xa9b2bc, 0.35, 0.9),
-    pipe: physical(0x7d8792, 0.3, 0.9),
-    hose: new T.MeshStandardMaterial({ color: 0x15191e, roughness: 0.6, metalness: 0.05 }),
-    chrome: physical(0xc9cfd6, 0.18, 1.0), brass: physical(0xc59b4f, 0.3, 1.0),
-    dial: new T.MeshBasicMaterial({ map: dialTex() }), needle: new T.MeshBasicMaterial({ color: 0x15181c }),
+    cooler: physical(0x424446, 0.4, 0.7, { emissive: 0x000000 }),
+    fins: metal(0xafb1b2, 0.35, 0.9),
+    pipe: physical(0x848688, 0.3, 0.9),
+    hose: new T.MeshStandardMaterial({ color: 0x181818, roughness: 0.6, metalness: 0.05 }),
+    chrome: physical(0xcdcecf, 0.18, 1.0), brass: physical(0xc59b4f, 0.3, 1.0),
+    dial: new T.MeshBasicMaterial({ map: dialTex() }), needle: new T.MeshBasicMaterial({ color: 0x181818 }),
     glass: new T.MeshPhysicalMaterial({ color: 0xb8862b, roughness: 0.05, transparent: true, opacity: 0.6 }),
-    led: new T.MeshBasicMaterial({ color: 0x5fd4f8, toneMapped: false }),
-    fan: physical(0x2a3038, 0.5, 0.5),
+    led: new T.MeshBasicMaterial({ color: 0xb9b7b2, toneMapped: false }),
+    fan: physical(0x2f2f2f, 0.5, 0.5),
   };
   const root = new T.Group();
   const mods = {};
@@ -178,7 +178,7 @@ export function build() {
   oilGeo.setAttribute('position', new T.BufferAttribute(pos, 3)); oilGeo.setAttribute('color', new T.BufferAttribute(col, 3));
   const oilMat = new T.PointsMaterial({ size: 0.055, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending });
   const oil = new T.Points(oilGeo, oilMat); oil.frustumCulled = false; root.add(oil);
-  const warm = new T.Color(0xff9a3c), cool = new T.Color(0x5fd4f8), tmp = new T.Vector3(), c3 = new T.Color();
+  const warm = new T.Color(0xff9a3c), cool = new T.Color(0xb9b7b2), tmp = new T.Vector3(), c3 = new T.Color();
 
   let flowRate = 0.3, fanRate = 1, heat = 0, needle = [0, 0, 0];
   return {
@@ -214,7 +214,7 @@ export function build() {
       if (reduced) return;
       fan.rotation.z += dt * 9 * fanRate;
       coupling.rotation.x += dt * 12;
-      led.material.color.set(Math.abs(rig.cyc.spool) > 0.5 ? (rig.cyc.spool > 0 ? 0x5fd4f8 : 0xf1c21b) : 0x0f2a3a); // solenoid A / B energised
+      led.material.color.set(Math.abs(rig.cyc.spool) > 0.5 ? (rig.cyc.spool > 0 ? 0xb9b7b2 : 0xc9ab55) : 0x202528); // solenoid A / B energised
       for (let i = 0; i < N; i++) {
         ph[i] += dt * flowRate * rig.cyc.flow * (run[i] === 1 ? 1.6 : 1);
         if (ph[i] >= 1) { ph[i] -= 1; run[i] = (run[i] + 1) % order.length; }

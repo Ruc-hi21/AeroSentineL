@@ -130,7 +130,7 @@
    * prefers-reduced-motion.
    */
   const NS = 'http://www.w3.org/2000/svg';
-  const NEUTRAL = { fill: '#1b1f24', stroke: '#353b43' };
+  const NEUTRAL = { fill: '#1e1e1e', stroke: '#3d3d3d' };
   const circle = (cx, cy, r, n = 20) => Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2; return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
   }).join(' ');
@@ -343,7 +343,7 @@
       chip.querySelector('.s').textContent = has ? `${m.status}  ${m.sensors.map((s) => s.code).join(' ')}` : '';
       if (!rebuilt && !REDUCED && gpPrev) {
         const before = gpPrev.modules.find((x) => x.key === m.key);
-        if (before && before.status !== m.status) gsap.fromTo(chip, { backgroundColor: 'rgba(120,169,255,.10)' }, { backgroundColor: 'rgba(0,0,0,0)', duration: 0.8 });
+        if (before && before.status !== m.status) gsap.fromTo(chip, { backgroundColor: 'rgba(139, 166, 189, 0.1)' }, { backgroundColor: 'rgba(0, 0, 0, 0)', duration: 0.8 });
       }
     });
 

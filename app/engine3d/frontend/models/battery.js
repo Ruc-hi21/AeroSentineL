@@ -41,7 +41,7 @@ const LAYERS = (() => { // [kind, r0, r1]
   while (r < R1) { const [k, t] = PERIOD[i % PERIOD.length]; out.push([k, r, Math.min(R1, r + t)]); r += t; i++; }
   return out;
 })();
-const COLORS = { cath: '#4d5866', al: '#c9cfd6', anode: '#1d2126', cu: '#c47a3c', sep: '#e8ebef' };
+const COLORS = { cath: '#555759', al: '#cdcecf', anode: '#212121', cu: '#c47a3c', sep: '#eaebeb' };
 
 // Section-face texture for the stack: v runs along the radius (R0 at the bottom row, R1 at the top).
 function stackTexture(only) {
@@ -63,20 +63,20 @@ function stackTexture(only) {
 function wrapTexture() {
   return canvasTexture(1024, 2048, (g, w, h) => {
     const grd = g.createLinearGradient(0, 0, w, 0);
-    grd.addColorStop(0, '#0b2350'); grd.addColorStop(0.5, '#0d2f6a'); grd.addColorStop(1, '#0a1f47');
+    grd.addColorStop(0, '#1d2129'); grd.addColorStop(0.5, '#262c37'); grd.addColorStop(1, '#1a1d25');
     g.fillStyle = grd; g.fillRect(0, 0, w, h);
     // brand band round the positive end and a thin band at the negative end
-    g.fillStyle = '#1683f2'; g.fillRect(0, 150, w, 36); g.fillStyle = '#5fd4f8'; g.fillRect(0, 196, w, 6);
-    g.fillStyle = '#1683f2'; g.fillRect(0, h - 170, w, 10);
+    g.fillStyle = '#7e8386'; g.fillRect(0, 150, w, 36); g.fillStyle = '#b9b7b2'; g.fillRect(0, 196, w, 6);
+    g.fillStyle = '#7e8386'; g.fillRect(0, h - 170, w, 10);
     // text runs along the axis on the visible front face, below the thermocouple strip (about 35..52 degrees)
     g.save(); g.translate(w * 0.162, h * 0.52); g.rotate(-Math.PI / 2);
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#e6e8eb'; g.font = '600 60px "IBM Plex Sans", "Segoe UI", sans-serif'; g.fillText('Li-ion 18650', -330, 0);
-    g.fillStyle = '#a9c7f0'; g.font = '400 50px "IBM Plex Mono", Consolas, monospace'; g.fillText('3.7 V  2.0 Ah  NASA PCoE', 250, 2);
+    g.fillStyle = '#e7e6e4'; g.font = '600 60px "IBM Plex Sans", "Segoe UI", sans-serif'; g.fillText('Li-ion 18650', -330, 0);
+    g.fillStyle = '#bec3cb'; g.font = '400 50px "IBM Plex Mono", Consolas, monospace'; g.fillText('3.7 V  2.0 Ah  NASA PCoE', 250, 2);
     g.restore();
-    g.save(); g.translate(w * 0.08, h * 0.12); g.rotate(-Math.PI / 2); g.fillStyle = '#e6e8eb'; g.font = '600 120px sans-serif';
+    g.save(); g.translate(w * 0.08, h * 0.12); g.rotate(-Math.PI / 2); g.fillStyle = '#e7e6e4'; g.font = '600 120px sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('+', 0, 0); g.restore();
-    g.save(); g.translate(w * 0.08, h * 0.9); g.rotate(-Math.PI / 2); g.fillStyle = '#e6e8eb'; g.font = '600 120px sans-serif';
+    g.save(); g.translate(w * 0.08, h * 0.9); g.rotate(-Math.PI / 2); g.fillStyle = '#e7e6e4'; g.font = '600 120px sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('−', 0, 0); g.restore();
   });
 }
@@ -84,16 +84,16 @@ function wrapTexture() {
 // Assembles the sectioned 18650 cell, current-trace & Li-ion particle systems, and enclosing 3-cell module context.
 export function build() {
   const M = {
-    can: physical(0x8a929c, 0.32, 0.95, { emissive: 0x000000, side: T.DoubleSide, clearcoat: 0.2 }),
+    can: physical(0x8f9193, 0.32, 0.95, { emissive: 0x000000, side: T.DoubleSide, clearcoat: 0.2 }),
     wrap: new T.MeshPhysicalMaterial({ map: wrapTexture(), roughness: 0.45, metalness: 0.05, clearcoat: 0.3, clearcoatRoughness: 0.35, side: T.DoubleSide }),
-    wrapEdge: new T.MeshStandardMaterial({ color: 0x0b2350, roughness: 0.4, side: T.DoubleSide }),
-    stack: new T.MeshStandardMaterial({ color: 0x2b3038, metalness: 0.3, roughness: 0.6, side: T.DoubleSide, emissive: 0x000000 }),
+    wrapEdge: new T.MeshStandardMaterial({ color: 0x1d2129, roughness: 0.4, side: T.DoubleSide }),
+    stack: new T.MeshStandardMaterial({ color: 0x2f2f2f, metalness: 0.3, roughness: 0.6, side: T.DoubleSide, emissive: 0x000000 }),
     stackCut: new T.MeshStandardMaterial({ map: stackTexture(null), metalness: 0.15, roughness: 0.55, side: T.DoubleSide, emissive: 0x000000 }),
     sepCut: new T.MeshStandardMaterial({ map: stackTexture('sep'), alphaTest: 0.5, roughness: 0.85, side: T.DoubleSide, emissive: 0x000000 }),
-    electrolyte: new T.MeshStandardMaterial({ color: 0x3fa2ff, metalness: 0, roughness: 0.2, transparent: true, opacity: 0.07, depthWrite: false }),
-    cap: physical(0xb3bac2, 0.34, 1.0, { clearcoat: 0.3 }), tab: metal(0xc7ccd2, 0.35, 0.85), gasket: new T.MeshStandardMaterial({ color: 0x15181c, roughness: 0.7 }),
-    insul: new T.MeshStandardMaterial({ color: 0x8a6d3b, roughness: 0.8 }), vent: new T.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.9 }),
-    mandrel: metal(0x8c949e, 0.4), patch: new T.MeshStandardMaterial({ color: 0xd6dbe1, roughness: 0.6 }),
+    electrolyte: new T.MeshStandardMaterial({ color: 0x8ba6bd, metalness: 0, roughness: 0.2, transparent: true, opacity: 0.07, depthWrite: false }),
+    cap: physical(0xb8b9ba, 0.34, 1.0, { clearcoat: 0.3 }), tab: metal(0xcacbcc, 0.35, 0.85), gasket: new T.MeshStandardMaterial({ color: 0x181818, roughness: 0.7 }),
+    insul: new T.MeshStandardMaterial({ color: 0x8a6d3b, roughness: 0.8 }), vent: new T.MeshStandardMaterial({ color: 0x0d0d0d, roughness: 0.9 }),
+    mandrel: metal(0x919395, 0.4), patch: new T.MeshStandardMaterial({ color: 0xd9dadb, roughness: 0.6 }),
   };
 
   const root = new T.Group();
@@ -144,7 +144,7 @@ export function build() {
   const tabN = new T.Mesh(tabGeo, M.tab); tabN.position.set(-3.18, -0.6, -0.45); tabN.rotation.x = -0.4; mods.terminal.add(tabN);
 
   // Current trace: particles running out of the stack along the tabs to the terminals.
-  const flowMat = new T.PointsMaterial({ color: 0x5fd4f8, size: 0.06, transparent: true, opacity: 0.6, depthWrite: false, blending: T.AdditiveBlending });
+  const flowMat = new T.PointsMaterial({ color: 0xb9b7b2, size: 0.06, transparent: true, opacity: 0.6, depthWrite: false, blending: T.AdditiveBlending });
   const N = 90, pos = new Float32Array(N * 3), phase = new Float32Array(N);
   for (let i = 0; i < N; i++) phase[i] = Math.random();
   const flowGeo = new T.BufferGeometry(); flowGeo.setAttribute('position', new T.BufferAttribute(pos, 3));
@@ -167,7 +167,7 @@ export function build() {
   const IN = 220, ionPos = new Float32Array(IN * 3), ion = [];
   for (let i = 0; i < IN; i++) ion.push({ p: pairs[i % pairs.length], x: X0 + 0.2 + Math.random() * (X1 - X0 - 0.4), face: i % 2, ph: Math.random(), sp: 0.5 + Math.random() * 0.6 });
   const ionGeo = new T.BufferGeometry(); ionGeo.setAttribute('position', new T.BufferAttribute(ionPos, 3));
-  const ionMat = new T.PointsMaterial({ color: 0x8fe6ff, size: 0.035, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending });
+  const ionMat = new T.PointsMaterial({ color: 0xc3d3d7, size: 0.035, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending });
   const ions = new T.Points(ionGeo, ionMat); ions.frustumCulled = false; mods.stack.add(ions);
 
   // The monitored cell sits at the front of its module (battery_module.js).
@@ -199,7 +199,7 @@ export function build() {
       M.can.emissive.setRGB(1.0 * heat, 0.42 * heat, 0.12 * heat); M.can.emissiveIntensity = 0.5;
       mod.setHeat(heat);
       const elv = modLevel.electrolyte;
-      M.electrolyte.color.set(elv < 0 ? 0x3fa2ff : levels[elv].color);
+      M.electrolyte.color.set(elv < 0 ? 0x8ba6bd : levels[elv].color);
       rate = 0.12 + 0.12 * Math.max(0, Math.min(1, -(z.capacity_ah || 0) / 4));
     },
     // Advances module context, tab current-trace particles, and cut-face Li-ion shuttling across separators.

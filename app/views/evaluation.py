@@ -65,7 +65,7 @@ if bench and bench.get("subsets"):
             cm = np.asarray(router["confusion_matrix"], dtype=float)
             norm = cm / np.maximum(cm.sum(axis=1, keepdims=True), 1)
             fig = go.Figure(go.Heatmap(z=norm, x=names, y=names, text=cm.astype(int), texttemplate="%{text}", showscale=False,
-                                       colorscale=[[0, TOKENS["surface"]], [0.5, "#24406b"], [1, "#3a6cc2"]], zmin=0, zmax=1,
+                                       colorscale=[[0, TOKENS["surface"]], [0.5, "#3a4650"], [1, "#6d8799"]], zmin=0, zmax=1,
                                        textfont=dict(family=MONO, size=13, color=TOKENS["text_1"]), xgap=2, ygap=2,
                                        hovertemplate="true %{y}<br>predicted %{x}<br>%{text} files<extra></extra>"))
             fig.update_layout(height=300, xaxis_title="predicted component", yaxis_title="true component",
